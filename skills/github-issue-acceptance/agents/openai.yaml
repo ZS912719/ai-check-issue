@@ -1,0 +1,4 @@
+interface:
+  display_name: "GitHub Issue Acceptance Review"
+  short_description: "Set up agent reviews from Issue updates and approved test plans"
+  default_prompt: "Use $github-issue-acceptance to configure an Issue acceptance re-review pipeline for my tracked GitHub repository; ask me about the model, budget, scope, and automatic closure policy first."
