@@ -1,6 +1,8 @@
 ---
 name: github-issue-acceptance
 description: Set up a GitHub Actions pipeline that reviews Issue updates and follow-up comments against exact commits, runs Issue-authorized tests, and posts revision-bound acceptance reviews. Use when asked to establish or repair this workflow in a tracked remote repository, including Issue conventions and model, budget, and closure policy.
+metadata:
+  version: "0.1.0"
 ---
 
 # GitHub Issue acceptance re-review

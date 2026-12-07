@@ -2,6 +2,8 @@
 
 AI Check Issue is an agent skill that sets up a GitHub Actions pipeline to review Issue updates and follow-up comments against exact commits, run Issue-authorized tests, publish acceptance findings, and optionally close accepted Issues. On first use, the agent asks you to choose the model, budget, repository scope, and automatic closure policy, then adapts and verifies the pipeline for your repository.
 
+Current release: [v0.1.0](https://github.com/ZS912719/ai-check-issue/releases/tag/v0.1.0). Download the [versioned skill ZIP](https://github.com/ZS912719/ai-check-issue/releases/download/v0.1.0/github-issue-acceptance-v0.1.0.zip) and its [SHA-256 checksum](https://github.com/ZS912719/ai-check-issue/releases/download/v0.1.0/github-issue-acceptance-v0.1.0.zip.sha256).
+
 ## What the skill enables
 
 - Read an Issue's acceptance criteria, complete discussion, implementation follow-ups, and prior review findings.
@@ -23,6 +25,7 @@ In Codex, invoke its skill installer:
 Use $skill-installer to install the github-issue-acceptance skill
 from https://github.com/ZS912719/ai-check-issue,
 at repository path skills/github-issue-acceptance.
+Use Git ref v0.1.0 for the published version.
 Preserve the complete skill directory, including references and assets.
 If that skill is already installed, ask before replacing it.
 ```
@@ -34,7 +37,7 @@ You need Git and a local Codex installation. These commands use Codex's document
 **macOS / Linux / Git Bash**
 
 ```bash
-git clone https://github.com/ZS912719/ai-check-issue.git
+git clone --branch v0.1.0 --single-branch https://github.com/ZS912719/ai-check-issue.git
 destination="$HOME/.agents/skills/github-issue-acceptance"
 if [ -e "$destination" ]; then
   printf '%s\n' "Skill already exists; review it before replacing it."
@@ -47,7 +50,7 @@ cp -R ai-check-issue/skills/github-issue-acceptance "$destination"
 **Windows PowerShell**
 
 ```powershell
-git clone https://github.com/ZS912719/ai-check-issue.git
+git clone --branch v0.1.0 --single-branch https://github.com/ZS912719/ai-check-issue.git
 if ($LASTEXITCODE -ne 0) { throw 'Clone failed.' }
 $skillDestination = Join-Path $HOME '.agents/skills/github-issue-acceptance'
 if (Test-Path -LiteralPath $skillDestination) {
@@ -59,7 +62,9 @@ Copy-Item -LiteralPath 'ai-check-issue/skills/github-issue-acceptance' -Destinat
 
 If your Codex distribution uses a different managed skill location, use its bundled installer or configured skill directory. Keep only the intended copy available to avoid duplicate skill entries.
 
-For archive installation, download [github-issue-acceptance.zip](dist/github-issue-acceptance.zip), verify it against [the SHA-256 checksum](dist/github-issue-acceptance.zip.sha256), and extract the complete `github-issue-acceptance` folder into your skill directory. The archive has the same skill files as `skills/github-issue-acceptance`.
+For archive installation, download [github-issue-acceptance-v0.1.0.zip](https://github.com/ZS912719/ai-check-issue/releases/download/v0.1.0/github-issue-acceptance-v0.1.0.zip), verify it against [the SHA-256 checksum](https://github.com/ZS912719/ai-check-issue/releases/download/v0.1.0/github-issue-acceptance-v0.1.0.zip.sha256), and extract the complete `github-issue-acceptance` folder into your skill directory. The archive has the same skill files as `skills/github-issue-acceptance` at tag `v0.1.0`.
+
+The [source-tree ZIP](dist/github-issue-acceptance.zip) and [checksum](dist/github-issue-acceptance.zip.sha256) are also available. Prefer the tagged release when you need a reproducible installation; `main` may change after a release.
 
 ## Invoke the skill
 
