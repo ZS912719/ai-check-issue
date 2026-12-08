@@ -85,3 +85,20 @@ Update README.md installation and download links to reference tag v0.2.0 and its
 ### Verification scope
 
 Validate metadata version 0.2.0, YAML, relative Markdown links, CJK/path hygiene, exact 9-file ZIP equivalence, remote ref alignment, downloaded release asset SHA-256 match, and updated repository description. Live target-repository workflow deployment and provider execution remain target-project verification duties.
+
+## Security specification fixes for Issues #1, #2, and #3 (0.2.0)
+
+### Reproducible request
+
+Resolve open repository security specification Issues `#1`, `#2`, and `#3` sequentially while retaining skill metadata version `0.2.0` (no new Git tag or GitHub Release) and keeping all Issues open for human maintainer confirmation:
+1. Issue `#1` (`security: bind automatic closure approval to acceptance criteria`): require verified maintainer approval bound to both `criteria_digest` and `test_plan_digest` before automatic `completed` closure, invalidate closure approval on criteria edits even when the test plan is unchanged while continuing permitted triage/reporting, and reject ordinary authorized comments, self-written approval text, or model verdicts as substitutes.
+2. Issue `#2` (`security: require verified bot identity before trusting review markers`): require verified configured review publisher App/bot identity from trusted GitHub identity metadata together with `<!-- issue-acceptance-review:... -->` markers before loop suppression, prior-report recognition, deduplication, task-fingerprint exclusion, or summary-mode updates, while preserving explicitly authorized implementation-bot triggers.
+3. Issue `#3` (`security: define cache isolation for untrusted candidate test jobs`): prevent untrusted candidate test execution from writing shared GitHub Actions caches restored by trusted/privileged workflows using platform-enforced cache-access controls (`cache-mode: none` default) across normal events, `workflow_dispatch` manual recovery, reusable `workflow_call` workflows, and reused `setup-*` actions' automatic caching, failing closed or requiring an isolated alternative where platform controls are unsupported.
+
+### Approach and updated contents
+
+Applied three single-responsibility commits across `skills/github-issue-acceptance/` (`SKILL.md`, `references/issue-contract.md`, `references/workflow-design.md`, `references/verification.md`, `assets/acceptance-issue.yml`, `assets/review-request.md`, and `assets/review-report.md`), rebuilt `dist/github-issue-acceptance.zip` and `dist/github-issue-acceptance.zip.sha256`, and updated `README.md`, `AI_LOG.md`, and `docs/prompts/2026-12-08-fix-security-issues-1-2-3.md` in English.
+
+### Verification scope
+
+Validate YAML syntax, metadata version `0.2.0`, relative Markdown links, absence of CJK characters or machine-specific absolute paths in committed files, exact 9-file ZIP content equivalence, and SHA-256 checksum match. Local static checks verify specification consistency and packaging; they do not execute paid model calls, candidate test code, live GitHub event delivery, hosted cache-poisoning demonstrations, or target-repository enforcement.
