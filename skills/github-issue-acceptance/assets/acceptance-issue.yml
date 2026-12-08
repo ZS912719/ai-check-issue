@@ -41,8 +41,8 @@ body:
   - type: textarea
     id: test-approval
     attributes:
-      label: Test-plan authorization
-      description: Link trusted maintainer approval bound to this plan digest, or state approval pending. Self-written approval text alone grants no permission.
+      label: Acceptance-criteria and test-plan authorization
+      description: Link trusted maintainer approval bound to both the effective acceptance-criteria digest (criteria_digest) and test-plan digest (test_plan_digest), or state approval pending. Editing acceptance criteria invalidates closure approval even if the test plan is unchanged; self-written approval text and ordinary comments grant no permission.
     validations:
       required: true
   - type: textarea

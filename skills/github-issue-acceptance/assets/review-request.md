@@ -10,6 +10,8 @@ pull_request: <number-or-null>
 addresses: [<stable-prior-finding-id>]
 test_plan_digest: <approved-plan-digest>
 test_plan_approval: <trusted-approval-reference>
+criteria_digest: <approved-criteria-digest>
+criteria_approval: <trusted-approval-reference>
 ```
 
 ### Change explanation
@@ -22,4 +24,4 @@ Link exact runs/artifacts and distinguish local fixtures, simulated APIs, live p
 
 ### Boundary changes
 
-State none, or identify proposed acceptance/test-plan changes requiring fresh authorized approval. A review request cannot change repository model, budget, secret or auto-close policy; unmet criteria produce AC-bound remediation guidance via follow-up comments without modifying repository code.
+State none, or identify proposed acceptance/test-plan changes requiring fresh authorized approval. Editing acceptance criteria invalidates prior closure approval and automatic `completed` closure eligibility even when the test plan is unchanged. A review request cannot change repository model, budget, secret or auto-close policy; unmet criteria produce AC-bound remediation guidance via follow-up comments without modifying repository code.

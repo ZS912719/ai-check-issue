@@ -70,7 +70,16 @@ Environment identifiers resolve to trusted runner definitions. Record dependency
 
 Do not pass provider credentials or a write-capable GitHub token to candidate code. If an explicitly required integration test needs a scoped credential, define a dedicated protected environment and narrow credential/budget policy; never reuse publisher/model secrets. Unsupported Windows, GUI, live-device or privileged scenarios must be reported as unavailable/unrun.
 
-Plan edits invalidate old approval and in-flight reports. Preserve verified approving actor, plan digest and source revision in evidence, never secret values. Setup checks themselves need an explicitly approved setup Issue/fixture test plan.
+Plan edits invalidate old approval and in-flight reports. Preserve verified approving actor, `criteria_digest`, `test_plan_digest`, and source revision in evidence, never secret values. Setup checks themselves need an explicitly approved setup Issue/fixture test plan.
+
+### Acceptance-criteria approval for automatic closure
+
+Automatic `completed` closure requires verified maintainer approval bound to **both** the effective acceptance-criteria digest (`criteria_digest`) and the effective test-plan digest (`test_plan_digest`), either as paired digest-bound approvals or as a single trusted maintainer approval explicitly covering both digests:
+
+- **Invalidation on criteria edits:** Editing, weakening, or removing any acceptance criterion immediately invalidates prior closure approval and in-flight closure eligibility, even when `test_plan_digest` is unchanged.
+- **No non-digest substitutes:** Ordinary authorized collaborator comments (which may trigger triage or review), self-written approval text in the Issue body, or a model `pass` verdict can never substitute for verified maintainer approval bound to the current `criteria_digest`.
+- **Fail-closed closure with continued triage:** When `criteria_digest` approval is missing, stale, or unverifiable, block automatic `completed` closure, surface the pending approval status in the report, and leave the Issue open while continuing permitted triage and review reporting.
+- **Preserved closure path:** When user-configured `completed` auto-close is enabled, matching verified approvals exist for both current digests, and fresh complete evidence passes all required checks, the existing `completed` closure policy remains preserved.
 
 ## Implementation follow-up / review request
 
@@ -100,7 +109,7 @@ When related commits do not satisfy one or more acceptance criteria, the follow-
 Include input snapshot identity, base/head and optional knowledge SHA, model/reviewer version, historical Issue corpus scope checked, allowed tests and observed results, limitations, prior/new findings, remediation guidance and Actions evidence links. Never claim every check passed when only a subset ran or an alternate environment succeeded. Record first failures and the exact scope/environment of reruns.
 
 The publisher may close an Issue **only** under one deterministic policy:
-- **As `completed`:** only when user-configured auto-close is enabled, every criterion has sufficient evidence, all required permitted checks passed, no unresolved finding/decision remains and the input snapshot is still current.
+- **As `completed`:** only when user-configured auto-close is enabled, verified maintainer approval matches **both** the current `criteria_digest` and `test_plan_digest`, every criterion has sufficient evidence, all required permitted checks passed, no unresolved finding/decision remains and the input snapshot is still current. Ordinary authorized comments, self-written approval text, or model verdicts cannot authorize closure.
 
 Duplicates, partial passes, and all other outcomes must post the honest result (or silent `out_of_scope` log when permitted) and leave the Issue open. Do not auto-reopen previously closed Issues without a separately configured policy.
 

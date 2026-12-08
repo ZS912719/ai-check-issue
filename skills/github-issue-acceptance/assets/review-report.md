@@ -3,7 +3,7 @@
 
 ## Acceptance re-review: <verdict>
 
-Reviewed `<repository>` Issue #<number>, base `<base-sha-or-none>` to head `<head-sha-or-none>`. Effective Issue snapshot: `<snapshot-digest>`. Test plan: `<plan-digest-or-none>`. Reviewer/configuration revision: `<reviewer-revision>`. Model: `<provider/model>`. Run: <Actions-run-link>.
+Reviewed `<repository>` Issue #<number>, base `<base-sha-or-none>` to head `<head-sha-or-none>`. Effective Issue snapshot: `<snapshot-digest>`. Acceptance criteria: `<criteria-digest-or-none>` (approval: `<verified/pending/invalidated>`). Test plan: `<plan-digest-or-none>`. Reviewer/configuration revision: `<reviewer-revision>`. Model: `<provider/model>`. Run: <Actions-run-link>.
 
 ### Issue triage and duplicate check
 
@@ -39,4 +39,4 @@ Reviewed `<repository>` Issue #<number>, base `<base-sha-or-none>` to head `<hea
 
 ### Outcome
 
-<State the verdict, missing evidence, canonical duplicate URL(s) for human review, or required correction. Distinguish `completed` closure (only if auto-close is enabled and a fresh fully evidenced pass is verified), `duplicate_found` (comment-only with original Issue URL, always left open for human closure), `out_of_scope` (silently skipped on GitHub only when deterministic artifact guard passes; logged only to Actions), `rejected_output` (fail-closed static deterministic alert only, zero model-authored text), and leaving the Issue open with remediation guidance. Do not claim closure until the API effect is confirmed.>
+<State the verdict, missing evidence, canonical duplicate URL(s) for human review, or required correction. Distinguish `completed` closure (only if auto-close is enabled, verified maintainer approval matches both current `criteria_digest` and `test_plan_digest`, and a fresh fully evidenced pass is verified), `duplicate_found` (comment-only with original Issue URL, always left open for human closure), `out_of_scope` (silently skipped on GitHub only when deterministic artifact guard passes; logged only to Actions), `rejected_output` (fail-closed static deterministic alert only, zero model-authored text), and leaving the Issue open with remediation guidance. Do not claim closure until the API effect is confirmed.>
