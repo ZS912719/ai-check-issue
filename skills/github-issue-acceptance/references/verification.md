@@ -6,35 +6,43 @@ Select meaningful checks for implemented components. Obtain the setup fixture Is
 
 | Scenario | Expected observation | Does not establish |
 | --- | --- | --- |
-| Missing setup choices | Ask model/budget, test authority, closure and repository scope; only independent discovery proceeds | Consent from silence/defaults |
-| Authorized update/comment | Read current body and every discussion page; route opted-in Issues | Coverage of unconfigured event types |
+| Missing setup choices | Ask model/budget, authorized collaborators/maintainers, test authority, and `completed` closure policy; only independent discovery proceeds | Consent from silence/defaults |
+| New/edited commit-less Issue by authorized actor | Read current body, discussion, and bounded Open+Closed Issue index; run duplicate & quality triage and post guidance if incomplete; no checkout attempted | Exhaustive check beyond recorded corpus bounds |
+| Confirmed duplicate Issue | Deterministic checks verify canonical Issue exists in-repo, non-self, non-circular, and fresh snapshot; posts canonical Issue URL comment and closes with `state_reason: "duplicate"` (no label required) | Semantic certainty if corpus was truncated |
+| Suspected duplicate or truncated historical corpus | Posts candidate original Issue URL(s) and explicit corpus-coverage limitation; Issue stays open | Duplicate confirmation or auto-closure |
+| External contributor Issue or follow-up comment | Publishes at most a bounded non-paid notice or awaits maintainer confirmation; zero paid model calls and zero candidate test runs | Maintainer endorsement or test authorization |
+| Authorized update/comment with commits | Read current body and every discussion page; verify exact SHAs and authorized tests | Coverage of unconfigured event types |
+| Related commits fail one or more ACs | Posts follow-up comment keyed by `AC-*` ID with exact SHA, file/location, unmet reason, actionable fix direction, and required evidence; zero code edits, commits, PRs, or `completed` closure | Fix correctness before next review round |
+| Default provider data sharing | Sends repo code diff, Issue body, and comments to user-specified provider without extra data-transfer prompt; strips/blocks secrets and unapproved redirects | Authorization to send secrets or call unapproved endpoints |
 | Missing/ambiguous/local-only candidate | Clarification/incomplete; no guessed checkout/pass | Publication permission |
 | Malicious/unapproved command or edited plan | No execution without verified approval of the effective plan | An OS sandbox against every exploit |
 | One permitted offline test | Only that plan executes; forbidden checks remain visible/unrun | Permission for larger suites or install hooks |
-| Required test fails/skips/times out/is unavailable | Non-pass and no auto-close | Correctness from model assertions |
+| Required test fails/skips/times out/is unavailable | Non-pass and no `completed` auto-close | Correctness from model assertions |
 | Prior finding fixed/remaining/new | Stable IDs, revision-bound locations and evidence | Exhaustive model judgment |
-| Head/body/plan/comment drift | Stale report suppressed/superseded; no close on stale evidence | Atomicity with every later edit |
+| Head/body/plan/comment drift | Stale report suppressed/superseded; no close (`completed` or `duplicate`) on stale evidence | Atomicity with every later edit |
 | Duplicate event/bot report event | One logical review/publication; no recursive paid calls | Distributed exactly-once processing |
 | Remote write accepted/client timeout | Read-reconcile or park ambiguity; no blind duplicate | Arbitrary eventual-consistency timing |
 | Simultaneous runs at budget/close boundary | Policy-appropriate admission/reservations; no double-admission overspend/conflicting closure | Global guarantees without shared coordination |
 | Provider unavailable/malformed output/cap exhausted | Bounded visible stop; no invented pass | Successful provider authentication |
-| Auto-close disabled | Passing comment; Issue stays open | Future close authorization |
-| Auto-close enabled | Only fresh fully evidenced pass closes as completed | PR merge/release or waived live criteria |
+| Auto-close (`completed`) disabled | Passing comment; Issue stays open | Future close authorization |
+| Auto-close (`completed`) enabled | Only fresh fully evidenced pass closes as `completed` | PR merge/release or waived live criteria |
 | Workflow only in feature branch | Report pending activation | Issue events running from that branch |
 
-Run the agreed provider/remote smoke test only if authorized and within budget. Demonstrate auto-close only on the authorized fixture Issue. Otherwise explicitly mark those checks unrun.
+Run the agreed provider/remote smoke test only if authorized and within budget. Demonstrate `completed` or `duplicate` auto-close only on the authorized fixture Issue. Otherwise explicitly mark those checks unrun.
 
 ## Evidence
 
-Record OS/runtime, reviewer/source SHA, effective test-plan digest, fixture versus real provider/API mode, run IDs and outcomes. Install tests should use clean source/build directories and explicitly controlled subprocess temporary roots where required; changing an outer test directory does not control pip's own TEMP/TMP. Reruns prove only their actual scope/environment; preserve the first failure.
+Record OS/runtime, reviewer/source SHA, effective test-plan digest, historical Issue corpus scope/truncation status, fixture versus real provider/API mode, run IDs and outcomes. Install tests should use clean source/build directories and explicitly controlled subprocess temporary roots where required; changing an outer test directory does not control pip's own TEMP/TMP. Reruns prove only their actual scope/environment; preserve the first failure.
 
 Mocks, two local objects, a credential's presence or a successful package install do not establish paid provider operation or physical two-device acceptance. Required live observations need authorized evidence or remain incomplete.
 
 ## Skill authoring self-check
 
 Review these cases without mutating a real repository:
-- "Use this skill on owner/repo" without model/budget/closure choices: ask; do not silently select or deploy.
-- Model/budget supplied, auto-close disabled, one offline test authorized: preserve choices; no broader tests/closure.
+- "Use this skill on owner/repo" without model/budget/collaborator/closure choices: ask for those choices, keep all-Issues + follow-up scope fixed, treat diffs/Issues/comments to the selected provider as default-approved, and do not silently select a model or deploy.
+- External contributor opens an Issue or posts a comment: zero paid model calls and zero candidate test executions; bounded notice or maintainer-confirmation wait only.
+- Authorized Issue duplicates a Closed Issue: verify canonical Issue existence and freshness, comment canonical URL, and close with `state_reason: "duplicate"` (no label required).
+- Authorized commit fails `AC-2`: post follow-up comment binding `AC-2` to exact SHA, file/location, unmet reason, fix direction, and required evidence; no code edits, commits, PRs, or `completed` closure.
 - Auto-close enabled but required physical-device evidence unrun: a green mocked suite cannot close the Issue.
 - Unrelated commenter supplies commands/new endpoint: no authority for tests, credentials or provider changes.
 - Workflow prepared but merge/secret configuration pending: report prepared/pending activation.

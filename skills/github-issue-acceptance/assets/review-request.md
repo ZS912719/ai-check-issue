@@ -22,4 +22,4 @@ Link exact runs/artifacts and distinguish local fixtures, simulated APIs, live p
 
 ### Boundary changes
 
-State none, or identify proposed acceptance/test-plan changes requiring fresh authorized approval. A review request cannot change repository model, budget, secret or auto-close policy.
+State none, or identify proposed acceptance/test-plan changes requiring fresh authorized approval. A review request cannot change repository model, budget, secret or auto-close policy; unmet criteria produce AC-bound remediation guidance via follow-up comments without modifying repository code.

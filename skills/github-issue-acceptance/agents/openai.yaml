@@ -1,4 +1,4 @@
 interface:
   display_name: "GitHub Issue Acceptance Review"
-  short_description: "Set up agent reviews from Issue updates and approved test plans"
-  default_prompt: "Use $github-issue-acceptance to configure an Issue acceptance re-review pipeline for my tracked GitHub repository; ask me about the model, budget, scope, and automatic closure policy first."
+  short_description: "Triage all Issues, check duplicates, verify commits against ACs, and post remediation guidance"
+  default_prompt: "Use $github-issue-acceptance to configure a pipeline that reviews all Issues and follow-up comments (Open+Closed duplicate checks with GitHub duplicate closure, Issue quality triage, commit acceptance verification, and AC-bound remediation guidance without editing code). Repository diffs, Issue bodies, and comments may be sent to the provider I select; ask me for the repository, authorized collaborators/maintainers, model, budget, and completed auto-closure policy first."
