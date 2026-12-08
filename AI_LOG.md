@@ -29,3 +29,17 @@ Confirm that the remote repository has no existing versions and that local main 
 ### Verification scope
 
 Validate the skill metadata, YAML, internal links, package version, file hashes, ZIP safety and exact source/archive equivalence before tagging. Check published assets and a temporary-directory installation from the tag at handoff. This release distributes the setup skill; it does not claim live target-project workflow deployment, provider calls, or automatic Issue closure.
+
+## Issue review boundary refinement (0.2.0)
+
+### Reproducible request
+
+Update the skill package to prescribe Issue review boundaries: review all Issues and follow-up comments (including Open+Closed duplicate detection with canonical-URL comment and GitHub duplicate closure, plus Issue-quality triage), verify related commits against acceptance criteria, post AC-bound actionable remediation guidance without modifying repository code, gate paid reviews on authorized collaborators/maintainers, default-approve sending code diffs, Issue bodies, and comments to the user-specified model provider, update documentation, rebuild the dist archive/checksum, and bump metadata version to 0.2.0.
+
+### Approach and updated contents
+
+Keep the published v0.1.0 Release links intact in README.md while documenting the 0.2.0 source-tree and dist archive updates. Update SKILL.md, agents/openai.yaml, references/issue-contract.md, references/workflow-design.md, references/verification.md, assets/review-report.md, assets/review-request.md, README.md, .gitignore, and docs/prompts/2026-12-08-define-issue-review-boundaries.md in English, and rebuild dist/github-issue-acceptance.zip and its SHA-256 checksum.
+
+### Verification scope
+
+Validate YAML syntax, metadata version 0.2.0, relative Markdown links, absence of CJK characters or machine-specific absolute paths in committed files, exact 9-file ZIP equivalence with SHA-256 verification, and gitignore handling of local progress logs. This update modifies and packages the reusable skill instructions and templates; it does not deploy or smoke-test a live workflow against a target repository.

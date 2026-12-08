@@ -1,17 +1,18 @@
 # AI Check Issue
 
-AI Check Issue is an agent skill that sets up a GitHub Actions pipeline to review Issue updates and follow-up comments against exact commits, run Issue-authorized tests, publish acceptance findings, and optionally close accepted Issues. On first use, the agent asks you to choose the model, budget, repository scope, and automatic closure policy, then adapts and verifies the pipeline for your repository.
+AI Check Issue is an agent skill that sets up a GitHub Actions pipeline to review all Issues and follow-up comments—performing Open+Closed duplicate checks with GitHub `duplicate` closure, Issue-quality triage, commit acceptance verification against exact SHAs and Issue-authorized tests, and AC-bound remediation guidance without modifying repository code. On first use, the agent asks you for authorized collaborators/maintainers, model, budget, and `completed` auto-closure policy (with sending code diffs, Issue bodies, and comments to your selected provider approved by default), then adapts and verifies the pipeline for your repository.
 
-Current release: [v0.1.0](https://github.com/ZS912719/ai-check-issue/releases/tag/v0.1.0). Download the [versioned skill ZIP](https://github.com/ZS912719/ai-check-issue/releases/download/v0.1.0/github-issue-acceptance-v0.1.0.zip) and its [SHA-256 checksum](https://github.com/ZS912719/ai-check-issue/releases/download/v0.1.0/github-issue-acceptance-v0.1.0.zip.sha256).
+Current published release: [v0.1.0](https://github.com/ZS912719/ai-check-issue/releases/tag/v0.1.0). Download the [versioned skill ZIP](https://github.com/ZS912719/ai-check-issue/releases/download/v0.1.0/github-issue-acceptance-v0.1.0.zip) and its [SHA-256 checksum](https://github.com/ZS912719/ai-check-issue/releases/download/v0.1.0/github-issue-acceptance-v0.1.0.zip.sha256). The source directory (`skills/github-issue-acceptance`) and [source-tree archive](dist/github-issue-acceptance.zip) on `main` are currently at **0.2.0** (unreleased source-tree update).
 
 ## What the skill enables
 
-- Read an Issue's acceptance criteria, complete discussion, implementation follow-ups, and prior review findings.
-- Locate the relevant base and candidate commits, resolve branches or linked PRs to exact SHAs, and request clarification when the target is ambiguous.
-- Run only the tests authorized by the Issue's approved test plan, including its environment, setup, network, credential, timeout, and live-operation boundaries.
-- Re-review previous findings and report what is fixed, what remains, new findings, failed checks, and missing evidence.
-- Bind reviews to the source revisions and Issue snapshot; reject stale reports, deduplicate repeated events, and prevent review-bot loops.
-- Enforce the model and budget you select. Close an Issue as completed only when you enabled that policy and every required criterion has fresh supporting evidence.
+- Review **all Issues and all non-bot follow-up comments**, covering both commit-less Issue triage and commit/PR acceptance verification.
+- Gate paid model calls and test runs on **authorized collaborators/maintainers**, while giving external contributors only a bounded non-paid notice or waiting for maintainer confirmation.
+- Check new and updated Issues for duplicates against **all Open and Closed Issues** (recording corpus pagination/truncation bounds), plus single responsibility, `AC-*` completeness, explicit non-goals, and test-plan clarity.
+- Post a follow-up comment with the original Issue URL and close confirmed duplicates using GitHub's native `duplicate` close state (`state_reason: "duplicate"`, no `duplicate` label required), while keeping suspected duplicates open.
+- Locate relevant base and candidate commits, resolve branches or linked PRs to exact SHAs, and run only the tests authorized by the Issue's approved test plan.
+- When commits fail acceptance criteria, post AC-bound remediation guidance (mapping each unmet `AC-*` ID to exact SHA, file location, unmet reason, fix direction, and required evidence) without ever editing business code, pushing commits, or opening PRs.
+- Bind reviews to source revisions and Issue snapshots; reject stale reports, deduplicate repeated events, prevent review-bot loops, enforce model/budget ceilings, and close as `completed` only when enabled and all criteria have fresh evidence.
 
 This repository distributes instructions, references, and templates. The skill directs an agent to implement or integrate the actual workflow and provider adapter in each target repository. Installing it alone does not activate GitHub Actions, create credentials, or deploy a universal reviewer.
 
@@ -62,31 +63,33 @@ Copy-Item -LiteralPath 'ai-check-issue/skills/github-issue-acceptance' -Destinat
 
 If your Codex distribution uses a different managed skill location, use its bundled installer or configured skill directory. Keep only the intended copy available to avoid duplicate skill entries.
 
-For archive installation, download [github-issue-acceptance-v0.1.0.zip](https://github.com/ZS912719/ai-check-issue/releases/download/v0.1.0/github-issue-acceptance-v0.1.0.zip), verify it against [the SHA-256 checksum](https://github.com/ZS912719/ai-check-issue/releases/download/v0.1.0/github-issue-acceptance-v0.1.0.zip.sha256), and extract the complete `github-issue-acceptance` folder into your skill directory. The archive has the same skill files as `skills/github-issue-acceptance` at tag `v0.1.0`.
+For archive installation of the published release, download [github-issue-acceptance-v0.1.0.zip](https://github.com/ZS912719/ai-check-issue/releases/download/v0.1.0/github-issue-acceptance-v0.1.0.zip), verify it against [the SHA-256 checksum](https://github.com/ZS912719/ai-check-issue/releases/download/v0.1.0/github-issue-acceptance-v0.1.0.zip.sha256), and extract the complete `github-issue-acceptance` folder into your skill directory.
 
-The [source-tree ZIP](dist/github-issue-acceptance.zip) and [checksum](dist/github-issue-acceptance.zip.sha256) are also available. Prefer the tagged release when you need a reproducible installation; `main` may change after a release.
+For the latest `0.2.0` source-tree package on `main`, use [dist/github-issue-acceptance.zip](dist/github-issue-acceptance.zip) and [dist/github-issue-acceptance.zip.sha256](dist/github-issue-acceptance.zip.sha256). Prefer a tagged release when you need an immutable release artifact.
 
 ## Invoke the skill
 
 Open the project you want to configure and send:
 
 ```text
-Use $github-issue-acceptance to set up an Issue acceptance re-review
-pipeline for the GitHub repository tracked by this project.
-First ask me about repository scope, model, budget, test authorization,
-automatic comments, and whether accepted Issues should close automatically.
+Use $github-issue-acceptance to set up an Issue triage and acceptance
+re-review pipeline for all Issues and follow-up comments in the GitHub
+repository tracked by this project.
+First ask me about authorized collaborators/maintainers, model, budget,
+test authorization, automatic comments, and whether accepted Issues should
+close automatically as completed.
 Follow this repository's contribution and branch-protection rules.
 ```
 
-For a specific repository, include `owner/repository` explicitly. The setup agent should confirm:
+For a specific repository, include `owner/repository` explicitly. Sending repository code diffs, Issue bodies, and comment contents to your selected model provider is approved by default unless you specify otherwise. The setup agent should confirm:
 
 | Decision | Who supplies it |
 | --- | --- |
-| Repository, eligible Issues, authorized actors, and triggering updates | You |
-| Provider, model, endpoint, secret names, and repository-data sharing permission | You |
+| Repository, default branch, authorized collaborators/maintainers, and coalescing mode | You (scope is fixed to all Issues and follow-up comments) |
+| Provider, exact model, endpoint, and secret name | You (diffs, Issues, and comments to the chosen provider are approved by default) |
 | Per-review and aggregate budget, accounting period, call limits, and retries | You |
-| Allowed tests and their execution capabilities | The Issue's approved test plan |
-| Automatic comments and automatic closure after a fully evidenced pass | You |
+| Allowed tests and their execution capabilities | The Issue's maintainer-approved test plan |
+| Automatic comments and `completed` auto-closure after a fully evidenced pass | You (`duplicate` closure with canonical URL applies to confirmed duplicates) |
 | Authorized fixture Issue and live smoke-test boundary | You and its Issue test plan |
 
 Use GitHub's secret settings for credential values. The skill does not ask you to paste secrets into a prompt or commit them.
@@ -99,8 +102,8 @@ The package includes:
 
 - [An Issue form](skills/github-issue-acceptance/assets/acceptance-issue.yml) for one responsibility, explicit scope, numbered acceptance criteria, exceptions, delivery revisions, ownership, and an authorized test plan.
 - [A review-request comment template](skills/github-issue-acceptance/assets/review-request.md) linking exact base/head SHAs and the prior finding IDs addressed.
-- [A review-report template](skills/github-issue-acceptance/assets/review-report.md) for revision-bound findings, checks actually performed, and evidence limitations.
-- [The full Issue contract](skills/github-issue-acceptance/references/issue-contract.md), including test-plan approval and closure requirements.
+- [A review-report template](skills/github-issue-acceptance/assets/review-report.md) for duplicate/triage status, revision-bound findings, AC-bound remediation guidance, checks actually performed, and evidence limitations.
+- [The full Issue contract](skills/github-issue-acceptance/references/issue-contract.md), including duplicate handling, external contributor gating, remediation guidance, test-plan approval, and closure requirements.
 
 Use stable identifiers such as `AC-1` for acceptance criteria and retain finding IDs between review rounds. Every validation scenario states both what it proves and what it does not prove. Test plans specify permitted commands, setup steps, environments, timeouts, network access, secret names, paid calls, and required evidence.
 
@@ -110,21 +113,31 @@ A comment containing a command is not sufficient authorization to execute it. A 
 
 ```mermaid
 flowchart LR
-    U[Issue or follow-up update] --> C[Collect discussion and exact revisions]
-    C --> T[Run Issue-authorized tests]
-    T --> R[Review with the selected model and budget]
-    R --> V[Validate evidence and recheck freshness]
-    V --> P[Publish acceptance findings]
-    P --> G{Auto-close enabled and all criteria met?}
-    G -->|Yes| X[Close as completed]
-    G -->|No| O[Leave open]
+    U[Issue or follow-up comment] --> A{Authorized actor?}
+    A -->|No| N[Post bounded non-paid notice]
+    A -->|Yes| C[Collect Issue, discussion, Open+Closed index, and commits]
+    C --> D{Confirmed duplicate?}
+    D -->|Yes| DC[Comment original URL and close as duplicate]
+    D -->|No| T[Run Issue-authorized tests if commits exist]
+    T --> R[Review triage and ACs with selected model and budget]
+    R --> V[Validate evidence and snapshot freshness]
+    V --> M{All ACs met with fresh evidence?}
+    M -->|No| G[Post AC-bound remediation guidance and leave open]
+    M -->|Yes| P{Auto-close completed enabled?}
+    P -->|Yes| X[Close as completed]
+    P -->|No| O[Post pass review and leave open]
 ```
 
-The setup agent separates trusted collection, candidate-code testing, model review, and publication. Candidate code receives neither publisher credentials nor model secrets. The model proposes findings; deterministic policy controls publication and closure.
+The setup agent separates trusted collection, candidate-code testing, model review, and publication. Candidate code receives neither publisher credentials nor model secrets, and the workflow uses read-only repository contents (`contents: read`) so it never edits code, pushes commits, or opens PRs. The model proposes duplicate candidates, findings, and remediation guidance; deterministic policy controls publication and closure.
 
 Issue comments and Issue-body changes use separate GitHub events. Relevant workflows must be active on the default branch. The agent also resolves how PR pushes request a new Issue review, whether updates are coalesced, and how duplicate or uncertain publications are reconciled. See [workflow design](skills/github-issue-acceptance/references/workflow-design.md).
 
-The skill is provider-neutral and uses the target project's existing components where suitable. It does not impose a new runtime SDK or model. Actual workflow dependencies are selected and documented during setup.
+## Technology choices and rationale
+
+- **Agent Skills package (`SKILL.md` + `references/` + `assets/`):** Portable across Codex, Claude Code, OpenCode, and manual agent harnesses without requiring a custom runtime SDK or language-specific lock-in.
+- **GitHub Actions event separation (`issues`, `issue_comment`, `workflow_dispatch`) with isolated jobs:** Native GitHub event coverage for all Issues and follow-up comments while isolating untrusted candidate test execution from publisher tokens and model API keys.
+- **Deterministic policy gate over advisory model output:** Keeps `duplicate` (`state_reason: "duplicate"`) and `completed` closures, budget reservations, test-plan digest verification, and snapshot freshness under deterministic checks rather than model assertions.
+- **Read-only repository permissions (`contents: read`):** Enforces the non-goal that the reviewer guides fixes via AC-bound follow-up comments rather than mutating repository code or opening PRs.
 
 ## Other agent harnesses
 

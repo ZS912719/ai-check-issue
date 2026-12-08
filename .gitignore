@@ -1,3 +1,5 @@
 .local/
 __pycache__/
 *.pyc
+PROJECT_PROGRESS.local.md
+.specstory/history/
