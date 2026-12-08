@@ -1,5 +1,5 @@
 <!-- issue-acceptance-review:key=<review-key> -->
-<!-- Trusted publisher note: render strictly from schema-validated JSON via this pinned template; never post raw model Markdown. Validate all referenced Issue numbers, commit SHAs, and file paths against the tracked repository, and reject raw HTML, forged bot markers, unverified external URLs, and arbitrary @mentions fail-closed. -->
+<!-- Trusted publisher note: render strictly from schema-validated JSON via this pinned template; never post raw model Markdown. Enforce tight per-field length caps, flatten/escape newlines, pipes (|), headings, and code fences inside table cells, verify all referenced AC-*, Issue numbers, commit SHAs, and file paths against the immutable packet, and fail closed (rejected_output) on raw HTML, Markdown images (![...](...)), reference/autolink/unverified external URLs, forged bot markers, arbitrary @mentions, line-leading /slash bot commands, or GitHub closing keywords (Closes/Fixes/Resolves #N). Never auto-close duplicates. -->
 
 ## Acceptance re-review: <verdict>
 
@@ -7,7 +7,7 @@ Reviewed `<repository>` Issue #<number>, base `<base-sha-or-none>` to head `<hea
 
 ### Issue triage and duplicate check
 
-- **Duplicate status:** <unique / suspected_duplicate / confirmed_duplicate>
+- **Duplicate status:** <unique / suspected_duplicate / duplicate_found>
 - **Canonical original Issue:** <original-Issue-URL-or-none>
 - **Historical corpus checked:** <open-and-closed-count-or-cursor-bounds; state explicitly if truncated>
 - **Issue quality observations:** <single-responsibility, numbered AC completeness, non-goals, and test-plan clarity/approval status>
@@ -39,4 +39,4 @@ Reviewed `<repository>` Issue #<number>, base `<base-sha-or-none>` to head `<hea
 
 ### Outcome
 
-<State the verdict, missing evidence, duplicate URL/closure, or required correction. Distinguish `duplicate` closure (`state_reason: duplicate`), `completed` closure (only if auto-close is enabled and a fresh fully evidenced pass is verified), `out_of_scope` (silently skipped on GitHub; logged only to Actions), `rejected_output` (fail-closed static deterministic alert only, zero model-authored text), and leaving the Issue open with remediation guidance. Do not claim closure until the API effect is confirmed.>
+<State the verdict, missing evidence, canonical duplicate URL(s) for human review, or required correction. Distinguish `completed` closure (only if auto-close is enabled and a fresh fully evidenced pass is verified), `duplicate_found` (comment-only with original Issue URL, always left open for human closure), `out_of_scope` (silently skipped on GitHub only when deterministic artifact guard passes; logged only to Actions), `rejected_output` (fail-closed static deterministic alert only, zero model-authored text), and leaving the Issue open with remediation guidance. Do not claim closure until the API effect is confirmed.>
