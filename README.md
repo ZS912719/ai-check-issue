@@ -1,3 +1,5 @@
+<img src="assets/logo.png" alt="AI Check Issue logo" width="128" height="128">
+
 # AI Check Issue
 
 AI Check Issue is an agent skill that sets up a GitHub Actions pipeline to review all Issues and follow-up comments—performing Open+Closed duplicate checks (commenting canonical Issue URLs while leaving duplicates open for human confirmation), Issue-quality triage, commit acceptance verification against exact SHAs and Issue-authorized tests, and AC-bound remediation guidance without modifying repository code. On first use, the agent asks you for authorized collaborators/maintainers, model, budget, and `completed` auto-closure policy (with sending code diffs, Issue bodies, and comments to your selected provider approved by default), then adapts and verifies the pipeline for your repository.
