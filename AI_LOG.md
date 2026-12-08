@@ -57,3 +57,17 @@ Updated SKILL.md, agents/openai.yaml, references/issue-contract.md, references/w
 ### Verification scope
 
 Validate YAML syntax, metadata version 0.2.0, relative Markdown links, absence of CJK characters or machine-specific absolute paths in committed files, and exact 9-file ZIP equivalence with SHA-256 verification. This hardening updates the skill instructions and verification specification; it does not claim an end-to-end adversarial red-team test against a live deployed repository.
+
+## Residual prompt-injection hardening (0.2.0)
+
+### Reproducible request
+
+Address five residual prompt-injection risks identified during security audit while retaining unreleased metadata version 0.2.0: remove automatic duplicate Issue closure (comment verified canonical Issue URLs and leave open for human closure), block Markdown table breakout/images/reference-autolink URLs/line-leading bot slash commands/GitHub closing keywords with strict field caps, disallow silent `out_of_scope` skipping when commits/PRs/`AC-*`/test-plan artifacts exist (downgrading to `rejected_output`), mandate per-run randomized nonce delimiters across all untrusted fields, and require purely static external-contributor notices.
+
+### Approach and updated contents
+
+Updated SKILL.md, agents/openai.yaml, references/issue-contract.md, references/workflow-design.md, references/verification.md, assets/review-report.md, README.md, and docs/prompts/2026-12-08-harden-residual-injection-defenses.md in English, and rebuilt dist/github-issue-acceptance.zip and its SHA-256 checksum.
+
+### Verification scope
+
+Validate YAML syntax, metadata version 0.2.0, relative Markdown links, absence of CJK characters or machine-specific absolute paths, removal of stale automatic duplicate-closure wording, and exact 9-file ZIP equivalence with SHA-256 verification. This update refines skill specifications and packaging; live deployment and adversarial execution remain target-repository responsibilities.

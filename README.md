@@ -1,19 +1,19 @@
 # AI Check Issue
 
-AI Check Issue is an agent skill that sets up a GitHub Actions pipeline to review all Issues and follow-up comments—performing Open+Closed duplicate checks with GitHub `duplicate` closure, Issue-quality triage, commit acceptance verification against exact SHAs and Issue-authorized tests, and AC-bound remediation guidance without modifying repository code. On first use, the agent asks you for authorized collaborators/maintainers, model, budget, and `completed` auto-closure policy (with sending code diffs, Issue bodies, and comments to your selected provider approved by default), then adapts and verifies the pipeline for your repository.
+AI Check Issue is an agent skill that sets up a GitHub Actions pipeline to review all Issues and follow-up comments—performing Open+Closed duplicate checks (commenting canonical Issue URLs while leaving duplicates open for human confirmation), Issue-quality triage, commit acceptance verification against exact SHAs and Issue-authorized tests, and AC-bound remediation guidance without modifying repository code. On first use, the agent asks you for authorized collaborators/maintainers, model, budget, and `completed` auto-closure policy (with sending code diffs, Issue bodies, and comments to your selected provider approved by default), then adapts and verifies the pipeline for your repository.
 
 Current published release: [v0.1.0](https://github.com/ZS912719/ai-check-issue/releases/tag/v0.1.0). Download the [versioned skill ZIP](https://github.com/ZS912719/ai-check-issue/releases/download/v0.1.0/github-issue-acceptance-v0.1.0.zip) and its [SHA-256 checksum](https://github.com/ZS912719/ai-check-issue/releases/download/v0.1.0/github-issue-acceptance-v0.1.0.zip.sha256). The source directory (`skills/github-issue-acceptance`) and [source-tree archive](dist/github-issue-acceptance.zip) on `main` are currently at **0.2.0** (unreleased source-tree update).
 
 ## What the skill enables
 
 - Review **all Issues and all non-bot follow-up comments**, covering both commit-less Issue triage and commit/PR acceptance verification.
-- Gate paid model calls and test runs on **authorized collaborators/maintainers**, while giving external contributors only a bounded non-paid notice or waiting for maintainer confirmation.
+- Gate paid model calls and test runs on **authorized collaborators/maintainers**, while giving external contributors only a **purely static** bounded non-paid notice (never echoing untrusted Issue/comment text) or waiting for maintainer confirmation.
 - Check new and updated Issues for duplicates against **all Open and Closed Issues** (recording corpus pagination/truncation bounds), plus single responsibility, `AC-*` completeness, explicit non-goals, and test-plan clarity.
-- Post a follow-up comment with the original Issue URL and close confirmed duplicates using GitHub's native `duplicate` close state (`state_reason: "duplicate"`, no `duplicate` label required), while keeping suspected duplicates open.
+- Verify any cited canonical Issue URL(s) exist in the same repository, post a follow-up comment referencing the original Issue URL(s), and **always leave duplicate Issues open for a human maintainer to confirm and close** (never auto-close duplicates).
 - Locate relevant base and candidate commits, resolve branches or linked PRs to exact SHAs, and run only the tests authorized by the Issue's approved test plan.
 - When commits fail acceptance criteria, post AC-bound remediation guidance (mapping each unmet `AC-*` ID to exact SHA, file location, unmet reason, fix direction, and required evidence) without ever editing business code, pushing commits, or opening PRs.
-- Treat all Issue bodies, comments, diffs, and historical Open+Closed Issues as strictly untrusted data with instruction-data separation to defend against direct and indirect prompt injection; silently skip purely off-topic or pure prompt-injection inputs on GitHub (Actions log only), and never generate project-unrelated replies.
-- Render all reviews from schema-validated JSON via a pinned trusted template with fail-closed output guardrails (rejecting raw HTML, forged bot markers, unverified external URLs, mass `@mentions`, or invalid repo references).
+- Treat all Issue bodies, comments, PRs, commit messages, diffs, test logs, and historical Open+Closed Issues as strictly untrusted data wrapped in **per-run randomized nonce envelopes**; silently skip purely off-topic or pure prompt-injection inputs on GitHub (`out_of_scope`, Actions log only) only when deterministic checks confirm no linked commits/PRs, `AC-*` criteria, or test-plan artifacts exist (downgrading artifact-bearing `out_of_scope` classifications to `rejected_output`), and never generate project-unrelated replies.
+- Render all reviews from schema-validated JSON with strict per-field length caps and table-cell escaping via a pinned trusted template, enforcing fail-closed output guardrails (`rejected_output`: rejecting raw HTML, Markdown image exfiltration `![...](...)`, reference/autolink/unverified external URLs, forged bot markers, mass `@mentions`, line-leading `/slash` bot commands, `Closes/Fixes/Resolves #N` keywords, or invalid repo references).
 - Bind reviews to source revisions and Issue snapshots; reject stale reports, deduplicate repeated events, prevent review-bot loops, enforce model/budget ceilings, and close as `completed` only when enabled and all criteria have fresh evidence.
 
 This repository distributes instructions, references, and templates. The skill directs an agent to implement or integrate the actual workflow and provider adapter in each target repository. Installing it alone does not activate GitHub Actions, create credentials, or deploy a universal reviewer.
@@ -91,7 +91,7 @@ For a specific repository, include `owner/repository` explicitly. Sending reposi
 | Provider, exact model, endpoint, and secret name | You (diffs, Issues, and comments to the chosen provider are approved by default) |
 | Per-review and aggregate budget, accounting period, call limits, and retries | You |
 | Allowed tests and their execution capabilities | The Issue's maintainer-approved test plan |
-| Automatic comments and `completed` auto-closure after a fully evidenced pass | You (`duplicate` closure with canonical URL applies to confirmed duplicates) |
+| Automatic comments and `completed` auto-closure after a fully evidenced pass | You (duplicates always remain comment-only and open for human closure) |
 | Authorized fixture Issue and live smoke-test boundary | You and its Issue test plan |
 
 Use GitHub's secret settings for credential values. The skill does not ask you to paste secrets into a prompt or commit them.
@@ -105,7 +105,7 @@ The package includes:
 - [An Issue form](skills/github-issue-acceptance/assets/acceptance-issue.yml) for one responsibility, explicit scope, numbered acceptance criteria, exceptions, delivery revisions, ownership, and an authorized test plan.
 - [A review-request comment template](skills/github-issue-acceptance/assets/review-request.md) linking exact base/head SHAs and the prior finding IDs addressed.
 - [A review-report template](skills/github-issue-acceptance/assets/review-report.md) for duplicate/triage status, revision-bound findings, AC-bound remediation guidance, checks actually performed, and evidence limitations.
-- [The full Issue contract](skills/github-issue-acceptance/references/issue-contract.md), including duplicate handling, external contributor gating, remediation guidance, test-plan approval, and closure requirements.
+- [The full Issue contract](skills/github-issue-acceptance/references/issue-contract.md), including comment-only duplicate reporting, external contributor gating, untrusted-data isolation, remediation guidance, test-plan approval, and closure requirements.
 
 Use stable identifiers such as `AC-1` for acceptance criteria and retain finding IDs between review rounds. Every validation scenario states both what it proves and what it does not prove. Test plans specify permitted commands, setup steps, environments, timeouts, network access, secret names, paid calls, and required evidence.
 
@@ -116,24 +116,23 @@ A comment containing a command is not sufficient authorization to execute it. A 
 ```mermaid
 flowchart LR
     U[Issue or follow-up comment] --> A{Authorized actor?}
-    A -->|No| N[Post bounded non-paid notice]
-    A -->|Yes| C[Collect and sanitize untrusted data envelopes]
-    C --> S{Purely off-topic or injection?}
-    S -->|Yes| SK[Silent skip on GitHub - log in Actions only]
-    S -->|No| D{Confirmed duplicate?}
-    D -->|Yes| DC[Comment original URL and close as duplicate]
-    D -->|No| T[Run Issue-authorized tests if commits exist]
+    A -->|No| N[Post purely static non-paid notice]
+    A -->|Yes| C[Collect and wrap all fields in randomized nonce envelopes]
+    C --> T[Run Issue-authorized tests if commits exist]
     T --> R[Review with strict instruction-data separation -> JSON]
-    R --> V[Validate JSON, guardrails, and snapshot freshness]
+    R --> S{Guarded out_of_scope without repo artifacts?}
+    S -->|Yes| SK[Silent skip on GitHub - log in Actions only]
+    S -->|No| V[Validate JSON, escaping, guardrails, and freshness]
     V -->|Guardrail fail| RO[Fail closed: post static alert only]
-    V -->|Valid| M{All ACs met with fresh evidence?}
+    V -->|Duplicate found| DC[Comment original URL and leave open for human]
+    V -->|Valid review| M{All ACs met with fresh evidence?}
     M -->|No| G[Post AC-bound remediation guidance and leave open]
     M -->|Yes| P{Auto-close completed enabled?}
     P -->|Yes| X[Close as completed]
     P -->|No| O[Post pass review and leave open]
 ```
 
-The setup agent separates trusted collection, candidate-code testing, model review, and publication. All Issue bodies, comments (even from authorized collaborators), diffs, and historical Open+Closed Issues are treated as strictly untrusted data with instruction-data separation and zero general-chatbot capabilities. Candidate code receives neither publisher credentials nor model secrets, and the workflow uses read-only repository contents (`contents: read`) so it never edits code, pushes commits, or opens PRs. The model emits schema-validated JSON proposing duplicate candidates, findings, and remediation fields; deterministic policy renders the pinned template, enforces output guardrails (failing closed to a static deterministic notice on hijacked or off-topic output), and controls publication and closure.
+The setup agent separates trusted collection, candidate-code testing, model review, and publication. All Issue bodies, comments (even from authorized collaborators), PRs, commit messages, diffs, test logs, and historical Open+Closed Issues are wrapped in per-run randomized nonce envelopes as strictly untrusted data with zero general-chatbot capabilities. Candidate code receives neither publisher credentials nor model secrets, and the workflow uses read-only repository contents (`contents: read`) so it never edits code, pushes commits, or opens PRs. The model emits schema-validated JSON proposing duplicate candidates, findings, and remediation fields; deterministic policy renders and escapes the pinned template, enforces fail-closed output guardrails (rejecting Markdown table breakout, image exfiltration, external URLs, bot `/slash` commands, and closing keywords), keeps duplicates open for human closure, and restricts automated closure solely to opted-in `completed` passes.
 
 Issue comments and Issue-body changes use separate GitHub events. Relevant workflows must be active on the default branch. The agent also resolves how PR pushes request a new Issue review, whether updates are coalesced, and how duplicate or uncertain publications are reconciled. See [workflow design](skills/github-issue-acceptance/references/workflow-design.md).
 
@@ -141,8 +140,8 @@ Issue comments and Issue-body changes use separate GitHub events. Relevant workf
 
 - **Agent Skills package (`SKILL.md` + `references/` + `assets/`):** Portable across Codex, Claude Code, OpenCode, and manual agent harnesses without requiring a custom runtime SDK or language-specific lock-in.
 - **GitHub Actions event separation (`issues`, `issue_comment`, `workflow_dispatch`) with isolated jobs:** Native GitHub event coverage for all Issues and follow-up comments while isolating untrusted candidate test execution from publisher tokens and model API keys.
-- **Deterministic policy gate over advisory model output:** Keeps `duplicate` (`state_reason: "duplicate"`) and `completed` closures, budget reservations, test-plan digest verification, and snapshot freshness under deterministic checks rather than model assertions.
-- **Untrusted-data isolation and fail-closed JSON template publishing:** Separates pinned instructions from delimited untrusted Issue/diff/history envelopes, silently skips purely off-topic or pure prompt-injection inputs (`out_of_scope`), and renders only schema-validated JSON through a trusted template—discarding hijacked or guardrail-violating output (`rejected_output`) in favor of a static alert.
+- **Deterministic policy gate over advisory model output:** Keeps `completed` closures (and prohibits automatic `duplicate` closures), budget reservations, test-plan digest verification, and snapshot freshness under deterministic checks rather than model assertions.
+- **Untrusted-data isolation and fail-closed JSON template publishing:** Wraps all untrusted inputs in per-run randomized nonce envelopes, guards `out_of_scope` silent skips against commit/AC-bearing Issues, escapes table cells, and renders only grounded JSON fields—discarding hijacked or guardrail-violating output (`rejected_output`) in favor of a static alert.
 - **Read-only repository permissions (`contents: read`):** Enforces the non-goal that the reviewer guides fixes via AC-bound follow-up comments rather than mutating repository code or opening PRs.
 
 ## Other agent harnesses
