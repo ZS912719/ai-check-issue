@@ -2,7 +2,7 @@
 
 AI Check Issue is an agent skill that sets up a GitHub Actions pipeline to review all Issues and follow-up comments—performing Open+Closed duplicate checks (commenting canonical Issue URLs while leaving duplicates open for human confirmation), Issue-quality triage, commit acceptance verification against exact SHAs and Issue-authorized tests, and AC-bound remediation guidance without modifying repository code. On first use, the agent asks you for authorized collaborators/maintainers, model, budget, and `completed` auto-closure policy (with sending code diffs, Issue bodies, and comments to your selected provider approved by default), then adapts and verifies the pipeline for your repository.
 
-Current published release: [v0.1.0](https://github.com/ZS912719/ai-check-issue/releases/tag/v0.1.0). Download the [versioned skill ZIP](https://github.com/ZS912719/ai-check-issue/releases/download/v0.1.0/github-issue-acceptance-v0.1.0.zip) and its [SHA-256 checksum](https://github.com/ZS912719/ai-check-issue/releases/download/v0.1.0/github-issue-acceptance-v0.1.0.zip.sha256). The source directory (`skills/github-issue-acceptance`) and [source-tree archive](dist/github-issue-acceptance.zip) on `main` are currently at **0.2.0** (unreleased source-tree update).
+Current release: [v0.2.0](https://github.com/ZS912719/ai-check-issue/releases/tag/v0.2.0). Download the [versioned skill ZIP](https://github.com/ZS912719/ai-check-issue/releases/download/v0.2.0/github-issue-acceptance-v0.2.0.zip) and its [SHA-256 checksum](https://github.com/ZS912719/ai-check-issue/releases/download/v0.2.0/github-issue-acceptance-v0.2.0.zip.sha256).
 
 ## What the skill enables
 
@@ -28,7 +28,7 @@ In Codex, invoke its skill installer:
 Use $skill-installer to install the github-issue-acceptance skill
 from https://github.com/ZS912719/ai-check-issue,
 at repository path skills/github-issue-acceptance.
-Use Git ref v0.1.0 for the published version.
+Use Git ref v0.2.0 for the published version.
 Preserve the complete skill directory, including references and assets.
 If that skill is already installed, ask before replacing it.
 ```
@@ -40,7 +40,7 @@ You need Git and a local Codex installation. These commands use Codex's document
 **macOS / Linux / Git Bash**
 
 ```bash
-git clone --branch v0.1.0 --single-branch https://github.com/ZS912719/ai-check-issue.git
+git clone --branch v0.2.0 --single-branch https://github.com/ZS912719/ai-check-issue.git
 destination="$HOME/.agents/skills/github-issue-acceptance"
 if [ -e "$destination" ]; then
   printf '%s\n' "Skill already exists; review it before replacing it."
@@ -53,7 +53,7 @@ cp -R ai-check-issue/skills/github-issue-acceptance "$destination"
 **Windows PowerShell**
 
 ```powershell
-git clone --branch v0.1.0 --single-branch https://github.com/ZS912719/ai-check-issue.git
+git clone --branch v0.2.0 --single-branch https://github.com/ZS912719/ai-check-issue.git
 if ($LASTEXITCODE -ne 0) { throw 'Clone failed.' }
 $skillDestination = Join-Path $HOME '.agents/skills/github-issue-acceptance'
 if (Test-Path -LiteralPath $skillDestination) {
@@ -65,9 +65,9 @@ Copy-Item -LiteralPath 'ai-check-issue/skills/github-issue-acceptance' -Destinat
 
 If your Codex distribution uses a different managed skill location, use its bundled installer or configured skill directory. Keep only the intended copy available to avoid duplicate skill entries.
 
-For archive installation of the published release, download [github-issue-acceptance-v0.1.0.zip](https://github.com/ZS912719/ai-check-issue/releases/download/v0.1.0/github-issue-acceptance-v0.1.0.zip), verify it against [the SHA-256 checksum](https://github.com/ZS912719/ai-check-issue/releases/download/v0.1.0/github-issue-acceptance-v0.1.0.zip.sha256), and extract the complete `github-issue-acceptance` folder into your skill directory.
+For archive installation of the published release, download [github-issue-acceptance-v0.2.0.zip](https://github.com/ZS912719/ai-check-issue/releases/download/v0.2.0/github-issue-acceptance-v0.2.0.zip), verify it against [the SHA-256 checksum](https://github.com/ZS912719/ai-check-issue/releases/download/v0.2.0/github-issue-acceptance-v0.2.0.zip.sha256), and extract the complete `github-issue-acceptance` folder into your skill directory. The archive has the same skill files as `skills/github-issue-acceptance` at tag `v0.2.0`.
 
-For the latest `0.2.0` source-tree package on `main`, use [dist/github-issue-acceptance.zip](dist/github-issue-acceptance.zip) and [dist/github-issue-acceptance.zip.sha256](dist/github-issue-acceptance.zip.sha256). Prefer a tagged release when you need an immutable release artifact.
+The [source-tree ZIP](dist/github-issue-acceptance.zip) and [checksum](dist/github-issue-acceptance.zip.sha256) are also available. Prefer the tagged release when you need a reproducible installation; `main` may change after a release.
 
 ## Invoke the skill
 

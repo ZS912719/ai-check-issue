@@ -71,3 +71,17 @@ Updated SKILL.md, agents/openai.yaml, references/issue-contract.md, references/w
 ### Verification scope
 
 Validate YAML syntax, metadata version 0.2.0, relative Markdown links, absence of CJK characters or machine-specific absolute paths, removal of stale automatic duplicate-closure wording, and exact 9-file ZIP equivalence with SHA-256 verification. This update refines skill specifications and packaging; live deployment and adversarial execution remain target-repository responsibilities.
+
+## Release v0.2.0
+
+### Reproducible request
+
+Push the accumulated 0.2.0 changes to the remote repository and publish GitHub release v0.2.0.
+
+### Approach and release contents
+
+Update README.md installation and download links to reference tag v0.2.0 and its versioned release assets, verify all packaging and hygiene checks, create annotated tag v0.2.0 on main, push main and v0.2.0 to origin, publish the v0.2.0 GitHub Release with versioned ZIP and SHA-256 assets, and synchronize the repository description.
+
+### Verification scope
+
+Validate metadata version 0.2.0, YAML, relative Markdown links, CJK/path hygiene, exact 9-file ZIP equivalence, remote ref alignment, downloaded release asset SHA-256 match, and updated repository description. Live target-repository workflow deployment and provider execution remain target-project verification duties.
