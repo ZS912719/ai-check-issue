@@ -1,4 +1,5 @@
 <!-- issue-acceptance-review:key=<review-key> -->
+<!-- Trusted publisher note: render strictly from schema-validated JSON via this pinned template; never post raw model Markdown. Validate all referenced Issue numbers, commit SHAs, and file paths against the tracked repository, and reject raw HTML, forged bot markers, unverified external URLs, and arbitrary @mentions fail-closed. -->
 
 ## Acceptance re-review: <verdict>
 
@@ -38,4 +39,4 @@ Reviewed `<repository>` Issue #<number>, base `<base-sha-or-none>` to head `<hea
 
 ### Outcome
 
-<State the verdict, missing evidence, duplicate URL/closure, or required correction. Distinguish `duplicate` closure (`state_reason: duplicate`), `completed` closure (only if auto-close is enabled and a fresh fully evidenced pass is verified), and leaving the Issue open with remediation guidance. Do not claim closure until the API effect is confirmed.>
+<State the verdict, missing evidence, duplicate URL/closure, or required correction. Distinguish `duplicate` closure (`state_reason: duplicate`), `completed` closure (only if auto-close is enabled and a fresh fully evidenced pass is verified), `out_of_scope` (silently skipped on GitHub; logged only to Actions), `rejected_output` (fail-closed static deterministic alert only, zero model-authored text), and leaving the Issue open with remediation guidance. Do not claim closure until the API effect is confirmed.>
