@@ -2,7 +2,7 @@
 
 ## Events
 
-Listen to **all** `issues` activity (opened/edited/reopened) and **all** non-bot `issue_comment` created/edited events across the tracked repository, plus `workflow_dispatch` for recovery. Add label/deletion/PR-head events if needed for PR-linked re-reviews. `issues` alone does not cover comments; `issue_comment` includes PR conversations, so exclude PR payloads for Issue-only review. These Issue/comment workflows must exist on the default branch.
+Listen to **all** `issues` activity (opened/edited/reopened), **all** non-bot `issue_comment` created/edited events across the tracked repository, **`pull_request`** events (`opened`, `synchronize`, `reopened`, `ready_for_review` as configured) for the PR duplicate-functionality merge gate, and `workflow_dispatch` for recovery. Add label/deletion events if needed for PR-linked re-reviews. `issues` alone does not cover comments; `issue_comment` includes PR conversations, so exclude PR payloads for Issue-only review while keeping `pull_request` duplicate gating independent. These Issue, comment, and PR-gate workflows must exist on the default branch.
 
 Separate **observation scope** from **paid/executable authority**:
 - Every Issue and Issue comment is eligible for event intake and deterministic metadata inspection.
@@ -77,6 +77,53 @@ Before making any remote setup mutation (creating setup branches/PRs, configurin
    - **Strict additive preservation:** Preserve all stricter pre-existing branch protection rules or repository rulesets (for example, higher required approving review counts, `CODEOWNERS` reviews, signed commits, linear history, or existing Required Status Checks). Never weaken, replace, or delete stricter existing rules, and never modify unrelated branches.
 3. **Fail-closed halt on missing permission or API failure:** If the invoking operator lacks `admin` permission, OR if any GitHub Branch Protection / Rulesets API read or write returns an error (`403`, `404`, `422`, plan-tier unavailability on private repositories without branch-protection entitlement, rate limit, network error, timeout, or conflicting rulesets), **halt the entire skill deployment immediately**. Perform zero partial pipeline activation (do not push setup workflows, write repository variables/secrets, or activate triggers), and emit a bounded diagnostic report explaining what failed and what administrator action is required.
 4. **Setup-time vs. runtime privilege separation:** Setup-time `admin` authority is strictly bounded to initial governance verification and branch-protection setup. Runtime GitHub Actions workflows must operate with minimal least-privilege tokens (`contents: read`, plus narrow `issues: write` or PR comment/status check permissions strictly in the designated publisher job) and must **never** receive `admin` tokens, branch-protection write scopes, or merge-bypass privileges. Never auto-elevate user/token permissions, bypass branch protection, assume merge privileges, or print/alter repository secret values.
+
+## PR duplicate-functionality merge gate
+
+Wire the PR duplicate-functionality gate into the named GitHub Actions **Required Status Check** enforced by `main` branch protection.
+
+### Trigger and corpus collection
+
+- Listen to `pull_request` events (`opened`, `synchronize`, `reopened`, `ready_for_review` as configured) on the default branch.
+- Collect the candidate PR's exact `base_sha..head_sha` diff, changed file paths, title, and body alongside a bounded corpus of:
+  1. **Open PRs** (titles, descriptions, changed files/summaries)
+  2. **Recently merged PRs** within a configured recency/count window (for example, last 90 days or latest 100 merged PRs)
+  3. **Open and Closed Issues**
+- Record exact corpus window bounds, pagination cursors/page counts, and truncation flags in the immutable PR review packet. Wrap every untrusted field (candidate PR, fork metadata, diff, and all PR/Issue corpus items) in per-run randomized nonce envelopes after delimiter-collision, HTML-comment, and control-marker sanitization.
+
+### Deterministic citation verifier and publisher
+
+- Before publishing, verify deterministically that every cited overlapping PR or Issue:
+  1. Exists in the **same repository** (reject external/cross-repo `#N` or unverified URLs).
+  2. Is **non-self** (never cite the candidate PR itself).
+  3. Matches the current PR **`head_sha`** (no stale commit drift).
+- Invalid or unverified citations trigger `rejected_output`.
+- Render comments solely from schema-validated JSON via `../assets/pr-gate-report.md` (with `<!-- pr-duplicate-gate:key=<review-key> -->` verified against the configured publisher App/bot identity, strict field length caps, table-cell escaping, and output guardrails):
+  - **Verified non-duplicate PR:** Set the named Required Status Check to **pass** and post the deterministic PR gate summary comment. Never auto-merge.
+  - **Detected functional duplicate:** Set the named Required Status Check to **failure** (blocking merge) and post verified overlapping PR/Issue URL(s), overlapping scope, and revision-bound evidence. **Never automatically close, merge, or edit the PR.**
+
+### Fail-closed error matrix
+
+Every abnormal or incomplete evaluation condition **must fail closed** (Required Status Check fails to block merge) and post at most a bounded static/deterministic notice instructing human maintainer review or an authorized rerun—never pass with a warning:
+
+| Condition | Required Status Check | Published PR output |
+| --- | --- | --- |
+| Verified non-duplicate (complete corpus, fresh `head_sha`) | `pass` | Deterministic templated summary (`../assets/pr-gate-report.md`) |
+| Verified duplicate against Open PR, recently merged PR, or Open/Closed Issue | `failure` (block merge) | Deterministic templated comment citing verified same-repo URLs and evidence; PR stays open |
+| Model timeout or provider unavailability | `failure` (block merge) | Bounded static/deterministic notice for maintainer review or rerun |
+| Budget exhausted or admission cap reached | `failure` (block merge) | Bounded static/deterministic budget-stop notice |
+| Corpus truncation or incomplete PR/Issue indexing | `failure` (block merge) | Bounded deterministic notice citing exact incomplete/truncated bounds |
+| Stale PR `head_sha` drift between collect and publish | `failure` (block merge) | Suppress stale report; fail closed and trigger/instruct current `head_sha` run |
+| Citation verifier failure or guardrail `rejected_output` | `failure` (block merge) | Discard entire model output; post static alert with review key and Actions run URL only |
+| Unverified fork PR awaiting maintainer-gated review | `failure` (block merge) | Bounded static notice only (zero paid calls, zero model secrets) |
+
+### PR trust boundaries and fork security
+
+| Stage / Trigger | Code & secrets boundary | Allowed action |
+| --- | --- | --- |
+| `pull_request` (untrusted PR / fork PR) | Read-only `contents: read`; **zero** model API keys, **zero** write tokens, `cache-mode: none` | Inspect/export strictly parsed non-executable PR diff & metadata artifact bound to exact `head_sha`; never run arbitrary PR code with secrets |
+| `pull_request_target` (if ever used—prohibited for code checkout) | **Strictly forbidden** to check out or execute untrusted PR/fork code or candidate scripts | Prefer `pull_request` + artifact handoff (`workflow_run` reading purely parsed JSON/text artifacts, never executable scripts) or maintainer-gated rerun bound to inspected `head_sha` |
+| Privileged Review & Publish jobs | Isolated runner using verified artifact / immutable packet only; no candidate code execution | Run model comparison, verify citations, publish Required Status Check + deterministic comment (`../assets/pr-gate-report.md`) |
 
 ## Deployment
 

@@ -123,4 +123,14 @@ The publisher may close an Issue **only** under two deterministic opt-in policie
 
 Duplicates, partial passes, maintainer-assigned Milestone exemptions, zero-Open-Milestone skips, Milestone API/truncation/drift failures, and all other outcomes must post the honest result (or silent `out_of_scope` log when permitted) and leave the Issue open. Do not auto-reopen previously closed Issues without a separately configured policy.
 
+## PR duplicate-functionality gate contract
+
+Candidate pull requests are gated against functional duplication before landing on `main` via a named GitHub Actions **Required Status Check** coupled with a deterministic PR comment (`../assets/pr-gate-report.md`):
+
+- **Diff and corpus scope:** Collect the candidate PR's exact `base_sha..head_sha` diff and metadata alongside a bounded corpus of **Open PRs**, **recently merged PRs** (within the configured recency/count window), and **Open and Closed Issues**. Record exact window bounds, page counts, and truncation flags in the immutable packet, and wrap every untrusted PR, fork, diff, and corpus field in per-run randomized nonce envelopes.
+- **Same-repository citation verification:** Every overlapping PR or Issue cited in a duplicate finding must deterministically exist in the same repository, be non-self, and bind to the current PR `head_sha`; any invalid citation fails closed as `rejected_output`.
+- **Pass/block merge semantics (no auto-close/auto-merge):** Verified non-duplicate PRs pass the Required Status Check. Detected duplicates fail the Required Status Check (blocking merge) and post verified overlapping URLs and evidence. The pipeline never closes, merges, edits code in, or pushes commits to the PR, and never bypasses branch protection.
+- **Fail-closed abnormal handling:** Model timeout/unavailability, budget exhaustion, corpus truncation/incomplete indexing, stale PR `head_sha` drift, unverified fork handoff, or `rejected_output` must **always** fail closed (Required Status Check fails to block merge) with a bounded static/deterministic notice instructing human maintainer review or rerun—never fail open.
+- **Fork and untrusted PR isolation:** Never expose model API keys or write-capable GitHub tokens to untrusted PR/fork code execution, and prohibit checking out or running untrusted PR code under `pull_request_target`.
+
 Source: [GitHub Issue form syntax](https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/syntax-for-issue-forms).
