@@ -3,13 +3,16 @@
 
 ## Acceptance re-review: <verdict>
 
-Reviewed `<repository>` Issue #<number>, base `<base-sha-or-none>` to head `<head-sha-or-none>`. Effective Issue snapshot: `<snapshot-digest>`. Acceptance criteria: `<criteria-digest-or-none>` (approval: `<verified/pending/invalidated>`). Test plan: `<plan-digest-or-none>`. Reviewer/configuration revision: `<reviewer-revision>`. Model: `<provider/model>`. Run: <Actions-run-link>.
+Reviewed `<repository>` Issue #<number>, base `<base-sha-or-none>` to head `<head-sha-or-none>`. Effective Issue snapshot: `<snapshot-digest>`. Acceptance criteria: `<criteria-digest-or-none>` (approval: `<verified/pending/invalidated>`). Test plan: `<plan-digest-or-none>`. Open Milestones: `<milestone-digest-or-none>` (count: `<N>`, truncated: `<true/false>`). Reviewer/configuration revision: `<reviewer-revision>`. Model: `<provider/model>`. Run: <Actions-run-link>.
 
 ### Issue triage and duplicate check
 
 - **Duplicate status:** <unique / suspected_duplicate / duplicate_found>
 - **Canonical original Issue:** <original-Issue-URL-or-none>
 - **Historical corpus checked:** <open-and-closed-count-or-cursor-bounds; state explicitly if truncated>
+- **Roadmap alignment status:** <aligned / off_roadmap / skipped_no_open_milestones / exempt_maintainer_milestone / unverified>
+- **Evaluated Open Milestones:** <escaped-open-milestone-titles-or-none>
+- **Roadmap rationale:** <deterministic-escaped-summary-or-none>
 - **Issue quality observations:** <single-responsibility, numbered AC completeness, non-goals, and test-plan clarity/approval status>
 
 ### Acceptance and prior findings
@@ -39,4 +42,4 @@ Reviewed `<repository>` Issue #<number>, base `<base-sha-or-none>` to head `<hea
 
 ### Outcome
 
-<State the verdict, missing evidence, canonical duplicate URL(s) for human review, or required correction. Distinguish `completed` closure (only if auto-close is enabled, verified maintainer approval matches both current `criteria_digest` and `test_plan_digest`, and a fresh fully evidenced pass is verified), `duplicate_found` (comment-only with original Issue URL, always left open for human closure), `out_of_scope` (silently skipped on GitHub only when deterministic artifact guard passes; logged only to Actions), `rejected_output` (fail-closed static deterministic alert only, zero model-authored text), and leaving the Issue open with remediation guidance. Do not claim closure until the API effect is confirmed.>
+<State the verdict, missing evidence, canonical duplicate URL(s) for human review, evaluated Open Milestones rationale, or required correction. Distinguish `completed` closure (only if auto-close is enabled, verified maintainer approval matches both current `criteria_digest` and `test_plan_digest`, and a fresh fully evidenced pass is verified), opt-in `not_planned` closure (only if off-roadmap auto-close is explicitly enabled, non-zero non-truncated Open Milestones exist, no maintainer Milestone is assigned, and snapshot is fresh), `duplicate_found` (comment-only with original Issue URL, always left open for human closure), `out_of_scope` (silently skipped on GitHub only when deterministic artifact guard passes; logged only to Actions), `rejected_output` (fail-closed static deterministic alert only, zero model-authored text), and leaving the Issue open with remediation guidance or diagnostic status. Do not claim closure until the API effect is confirmed.>
