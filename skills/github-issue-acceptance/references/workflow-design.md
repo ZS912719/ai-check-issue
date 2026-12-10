@@ -58,11 +58,17 @@ Include a marked review key and run URL. In summary mode update only a comment c
 
 ## Provider and budget adapter
 
-Use the confirmed provider/model/endpoint and a GitHub secret reference. Sending repository code diffs, Issue bodies, and comment contents to the user-specified model provider is approved by default once the provider is confirmed (unless the user explicitly restricts it). Never transmit secret values, GitHub tokens, or unapproved-redirect traffic. Validate endpoint policy and avoid forwarding authorization across unapproved redirects. Record model/usage without credentials. Bound input size, output tokens, calls, timeout and retries before a call. Retries and canceled calls may incur charges.
+Use the confirmed provider/model/endpoint and a GitHub secret reference. When the user does not specify a provider or model during setup, default to provider `deepseek`, model `deepseek-flash`, endpoint `https://api.deepseek.com/chat/completions`, secret name `DEEPSEEK_API_KEY`, Thinking Mode preserved/enabled, and `max_output_tokens: 8192`, while allowing explicit user override to any provider or model at any time. Never silently disable Thinking Mode on default `deepseek-flash`, and never silently default budget ceilings, unlimited spending, or automatic `completed` / `not_planned` closure policies (all budget and closure policies require explicit user confirmation).
+
+Before deployment or any live smoke test, verify exact provider API Model IDs against official provider documentation so display names (for example, `deepseek-v4.1-flash`) are never substituted for exact API Model IDs (such as `deepseek-flash`), which causes HTTP 400 rejections. When Thinking Mode is enabled, size `max_output_tokens` (e.g., `8192`) to cover shared `reasoning_tokens` plus the final structured JSON `content` payload so reasoning never truncates the JSON object mid-stream.
+
+Sending repository code diffs, Issue bodies, and comment contents to the user-specified model provider is approved by default once the provider is confirmed (unless the user explicitly restricts it). Never transmit secret values, GitHub tokens, or unapproved-redirect traffic. Validate endpoint policy and avoid forwarding authorization across unapproved redirects. Record model/usage without credentials. Bound input size, output tokens, calls, timeout and retries before a call. Retries and canceled calls may incur charges.
+
+Provider adapters must safely strip optional outer Markdown ```` ```json ... ``` ```` code fences before JSON parsing, log redacted HTTP 4xx/5xx error messages (never leaking credentials or authorization headers), and emit `finish_reason` and `completion_tokens` diagnostics on malformed or truncated JSON outputs.
 
 For an aggregate ceiling reserve the conservative per-call maximum against a trusted synchronized ledger before each call, then reconcile reported usage. Runner-local files are not a shared ledger. Per-run timeouts/token caps alone cannot guarantee an aggregate monetary cap. Use a provider hard cap when available; if pricing/shared accounting cannot support the requested hard ceiling, explain and obtain an explicit alternative before paid activation. Exhaustion stops calls and cannot produce a pass.
 
-Keep budget policy, actor scope, closure policy, runner definitions and trusted-tool revision outside model control and untrusted Issue edits. No provider or budget is hardcoded by this skill.
+Keep budget policy, actor scope, closure policy, runner definitions and trusted-tool revision outside model control and untrusted Issue edits. When the user leaves model choice unspecified, only the `deepseek`/`deepseek-flash` connection defaults above apply; budget ceilings and closure policies remain unassumed until confirmed.
 
 ## Repository governance and branch protection (setup gate)
 
