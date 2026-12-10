@@ -2,20 +2,23 @@
 
 # AI Check Issue
 
-AI Check Issue is an agent skill that sets up a GitHub Actions pipeline to review all Issues and follow-up comments—performing Open+Closed duplicate checks (commenting canonical Issue URLs while leaving duplicates open for human confirmation), Issue-quality triage, commit acceptance verification against exact SHAs and Issue-authorized tests, and AC-bound remediation guidance without modifying repository code. On first use, the agent asks you for authorized collaborators/maintainers, model, budget, and `completed` auto-closure policy (with sending code diffs, Issue bodies, and comments to your selected provider approved by default), then adapts and verifies the pipeline for your repository.
+AI Check Issue is an agent skill that sets up a prompt-injection-hardened GitHub Actions governance, Issue triage, and PR merge-gate pipeline—verifying operator `admin` permission to enforce fail-closed additive `main` branch protection, evaluating Issues against Open Milestones (with opt-in `not_planned` closure), checking duplicates across Open+Closed Issues (commenting canonical URLs while keeping duplicates open), enforcing a fail-closed PR duplicate-functionality Required Status Check, verifying commits against exact SHAs and Issue-authorized tests, and posting AC-bound remediation guidance without modifying repository code. On first use, the agent asks you for authorized collaborators/maintainers, model, budget, PR gate settings, and `completed` / `not_planned` closure policies (with sending code diffs, Issue bodies, PR metadata, and comments to your selected provider approved by default), then verifies governance and deploys the pipeline.
 
-Current release: [v0.2.0](https://github.com/ZS912719/ai-check-issue/releases/tag/v0.2.0). Download the [versioned skill ZIP](https://github.com/ZS912719/ai-check-issue/releases/download/v0.2.0/github-issue-acceptance-v0.2.0.zip) and its [SHA-256 checksum](https://github.com/ZS912719/ai-check-issue/releases/download/v0.2.0/github-issue-acceptance-v0.2.0.zip.sha256).
+Latest published GitHub Release: [v0.2.0](https://github.com/ZS912719/ai-check-issue/releases/tag/v0.2.0) ([versioned ZIP](https://github.com/ZS912719/ai-check-issue/releases/download/v0.2.0/github-issue-acceptance-v0.2.0.zip) and [SHA-256 checksum](https://github.com/ZS912719/ai-check-issue/releases/download/v0.2.0/github-issue-acceptance-v0.2.0.zip.sha256)). Source-tree `main` and [dist/github-issue-acceptance.zip](dist/github-issue-acceptance.zip) carry the updated `0.3.0` package.
 
 ## What the skill enables
 
+- **Fail-closed repository governance gate:** Deterministically verifies via trusted GitHub API metadata that the invoking setup operator holds `admin` permission, applies or verifies **additive (non-weakening)** `main` branch protection (PR merges, Required Status Checks wired to the PR duplicate gate, no force push, no branch deletion, strictly preserving stricter existing rules/rulesets), halts deployment immediately with zero partial activation if `admin` permission is missing or the API fails, and isolates setup-time `admin` authority from runtime least-privilege workflow tokens (`contents: read`).
+- **Open-Milestone roadmap triage:** Collects all **Open Milestones** (titles and descriptions) via paginated API calls in randomized nonce envelopes, ignores Closed Milestones, skips rejection cleanly when zero Open Milestones exist, deterministically exempts any Issue already assigned to a Milestone by a maintainer, and supports explicit user opt-in to close verified off-roadmap Issues as `state_reason: "not_planned"` after posting a deterministic comment (failing closed/leaving open on truncation, drift, API errors, or `rejected_output`).
+- **Fail-closed PR duplicate-functionality merge gate:** Evaluates `pull_request` diffs (`base_sha..head_sha`) against **Open PRs**, **recently merged PRs** (within a configurable recency/count window), and **Open/Closed Issues**, verifies same-repository non-self `head_sha`-bound citations, publishes a named GitHub Actions **Required Status Check** plus a deterministic comment ([pr-gate-report.md](skills/github-issue-acceptance/assets/pr-gate-report.md)), isolates fork PRs from secrets (forbidding `pull_request_target` code checkout), never auto-closes/auto-merges/edits PRs, and fails closed (blocks merge) on timeouts, budget exhaustion, corpus truncation, head SHA drift, or `rejected_output`.
 - Review **all Issues and all non-bot follow-up comments**, covering both commit-less Issue triage and commit/PR acceptance verification.
 - Gate paid model calls and test runs on **authorized collaborators/maintainers**, while giving external contributors only a **purely static** bounded non-paid notice (never echoing untrusted Issue/comment text) or waiting for maintainer confirmation.
 - Check new and updated Issues for duplicates against **all Open and Closed Issues** (recording corpus pagination/truncation bounds), plus single responsibility, `AC-*` completeness, explicit non-goals, and test-plan clarity.
 - Verify any cited canonical Issue URL(s) exist in the same repository, post a follow-up comment referencing the original Issue URL(s), and **always leave duplicate Issues open for a human maintainer to confirm and close** (never auto-close duplicates).
 - Locate relevant base and candidate commits, resolve branches or linked PRs to exact SHAs, and run only the tests authorized by the Issue's approved test plan.
 - When commits fail acceptance criteria, post AC-bound remediation guidance (mapping each unmet `AC-*` ID to exact SHA, file location, unmet reason, fix direction, and required evidence) without ever editing business code, pushing commits, or opening PRs.
-- Treat all Issue bodies, comments, PRs, commit messages, diffs, test logs, and historical Open+Closed Issues as strictly untrusted data wrapped in **per-run randomized nonce envelopes**; silently skip purely off-topic or pure prompt-injection inputs on GitHub (`out_of_scope`, Actions log only) only when deterministic checks confirm no linked commits/PRs, `AC-*` criteria, or test-plan artifacts exist (downgrading artifact-bearing `out_of_scope` classifications to `rejected_output`), and never generate project-unrelated replies.
-- Render all reviews from schema-validated JSON with strict per-field length caps and table-cell escaping via a pinned trusted template, enforcing fail-closed output guardrails (`rejected_output`: rejecting raw HTML, Markdown image exfiltration `![...](...)`, reference/autolink/unverified external URLs, forged bot markers, mass `@mentions`, line-leading `/slash` bot commands, `Closes/Fixes/Resolves #N` keywords, or invalid repo references).
+- Treat all Issue bodies, comments, Open Milestones, PRs, commit messages, diffs, test logs, and historical Open+Closed Issues as strictly untrusted data wrapped in **per-run randomized nonce envelopes**; silently skip purely off-topic or pure prompt-injection inputs on GitHub (`out_of_scope`, Actions log only) only when deterministic checks confirm no linked commits/PRs, `AC-*` criteria, or test-plan artifacts exist (downgrading artifact-bearing `out_of_scope` classifications to `rejected_output`), and never generate project-unrelated replies.
+- Render all reviews from schema-validated JSON with strict per-field length caps and table-cell escaping via pinned trusted templates, enforcing fail-closed output guardrails (`rejected_output`: rejecting raw HTML, Markdown image exfiltration `![...](...)`, reference/autolink/unverified external URLs, forged bot markers, mass `@mentions`, line-leading `/slash` bot commands, `Closes/Fixes/Resolves #N` keywords, or invalid repo references).
 - Bind reviews to source revisions and Issue snapshots; require verified maintainer approval matching both `criteria_digest` and `test_plan_digest` before `completed` auto-closure, require verified publisher App/bot identity before trusting review markers, isolate candidate test jobs with `cache-mode: none` across all triggers and reusable workflows, enforce model/budget ceilings, and leave duplicates or unapproved criteria edits open.
 
 This repository distributes instructions, references, and templates. The skill directs an agent to implement or integrate the actual workflow and provider adapter in each target repository. Installing it alone does not activate GitHub Actions, create credentials, or deploy a universal reviewer.
@@ -67,33 +70,36 @@ Copy-Item -LiteralPath 'ai-check-issue/skills/github-issue-acceptance' -Destinat
 
 If your Codex distribution uses a different managed skill location, use its bundled installer or configured skill directory. Keep only the intended copy available to avoid duplicate skill entries.
 
-For archive installation of the published release, download [github-issue-acceptance-v0.2.0.zip](https://github.com/ZS912719/ai-check-issue/releases/download/v0.2.0/github-issue-acceptance-v0.2.0.zip), verify it against [the SHA-256 checksum](https://github.com/ZS912719/ai-check-issue/releases/download/v0.2.0/github-issue-acceptance-v0.2.0.zip.sha256), and extract the complete `github-issue-acceptance` folder into your skill directory. The archive has the same skill files as `skills/github-issue-acceptance` at tag `v0.2.0`.
+For archive installation of the latest published GitHub release, download [github-issue-acceptance-v0.2.0.zip](https://github.com/ZS912719/ai-check-issue/releases/download/v0.2.0/github-issue-acceptance-v0.2.0.zip), verify it against [the SHA-256 checksum](https://github.com/ZS912719/ai-check-issue/releases/download/v0.2.0/github-issue-acceptance-v0.2.0.zip.sha256), and extract the complete `github-issue-acceptance` folder into your skill directory. The archive has the same skill files as `skills/github-issue-acceptance` at tag `v0.2.0`.
 
-The [source-tree ZIP](dist/github-issue-acceptance.zip) and [checksum](dist/github-issue-acceptance.zip.sha256) are also available. Prefer the tagged release when you need a reproducible installation; `main` may change after a release.
+The [source-tree ZIP](dist/github-issue-acceptance.zip) and [checksum](dist/github-issue-acceptance.zip.sha256) on `main` contain the updated `0.3.0` package (10 files). Prefer a tagged release when you need an immutable release artifact; `main` evolves between releases.
 
 ## Invoke the skill
 
 Open the project you want to configure and send:
 
 ```text
-Use $github-issue-acceptance to set up an Issue triage and acceptance
-re-review pipeline for all Issues and follow-up comments in the GitHub
-repository tracked by this project.
-First ask me about authorized collaborators/maintainers, model, budget,
-test authorization, automatic comments, and whether accepted Issues should
-close automatically as completed.
+Use $github-issue-acceptance to set up a governance-protected Issue triage,
+acceptance re-review, and PR duplicate-gate pipeline for all Issues,
+follow-up comments, and pull requests in the GitHub repository tracked by
+this project.
+First verify my repository admin permission for additive main protection, and
+ask me about authorized collaborators/maintainers, model, budget, PR gate
+status check and merged-PR window, test authorization, automatic comments,
+and completed / not_planned closure policies.
 Follow this repository's contribution and branch-protection rules.
 ```
 
-For a specific repository, include `owner/repository` explicitly. Sending repository code diffs, Issue bodies, and comment contents to your selected model provider is approved by default unless you specify otherwise. The setup agent should confirm:
+For a specific repository, include `owner/repository` explicitly. Sending repository code diffs, Issue bodies, PR metadata, and comment contents to your selected model provider is approved by default unless you specify otherwise. The setup agent should confirm:
 
 | Decision | Who supplies it |
 | --- | --- |
-| Repository, default branch, authorized collaborators/maintainers, and coalescing mode | You (scope is fixed to all Issues and follow-up comments) |
-| Provider, exact model, endpoint, and secret name | You (diffs, Issues, and comments to the chosen provider are approved by default) |
+| Repository, default branch (`main`), verified operator `admin` governance gate, authorized collaborators/maintainers, and coalescing mode | You + deterministic GitHub API `admin` check (fail-closed if missing or API fails) |
+| PR duplicate gate Required Status Check name, recently merged PR window, and fork PR isolation mode | You (isolated read-only `pull_request` artifact handoff or maintainer-gated rerun) |
+| Provider, exact model, endpoint, and secret name | You (diffs, Issues, PR metadata, and comments to the chosen provider are approved by default) |
 | Per-review and aggregate budget, accounting period, call limits, and retries | You |
 | Allowed tests and their execution capabilities | The Issue's maintainer-approved test plan |
-| Automatic comments and `completed` auto-closure after a fully evidenced pass | You (duplicates always remain comment-only and open for human closure) |
+| Automatic comments, `completed` auto-closure, and off-roadmap `not_planned` auto-closure | You (both opt-in with no silent default; duplicates always remain comment-only and open; maintainer-assigned Milestones exempt Issues from `not_planned`) |
 | Authorized fixture Issue and live smoke-test boundary | You and its Issue test plan |
 
 Use GitHub's secret settings for credential values. The skill does not ask you to paste secrets into a prompt or commit them.
@@ -106,8 +112,9 @@ The package includes:
 
 - [An Issue form](skills/github-issue-acceptance/assets/acceptance-issue.yml) for one responsibility, explicit scope, numbered acceptance criteria, exceptions, delivery revisions, ownership, and an authorized test plan.
 - [A review-request comment template](skills/github-issue-acceptance/assets/review-request.md) linking exact base/head SHAs and the prior finding IDs addressed.
-- [A review-report template](skills/github-issue-acceptance/assets/review-report.md) for duplicate/triage status, revision-bound findings, AC-bound remediation guidance, checks actually performed, and evidence limitations.
-- [The full Issue contract](skills/github-issue-acceptance/references/issue-contract.md), including comment-only duplicate reporting, external contributor gating, untrusted-data isolation, remediation guidance, test-plan approval, and closure requirements.
+- [A review-report template](skills/github-issue-acceptance/assets/review-report.md) for duplicate/triage status, Open-Milestone roadmap alignment, revision-bound findings, AC-bound remediation guidance, checks actually performed, and evidence limitations.
+- [A PR gate report template](skills/github-issue-acceptance/assets/pr-gate-report.md) for cross-PR and Issue duplicate-functionality gating, corpus bounds, verified same-repo citations, and fail-closed Required Status Check decisions.
+- [The full Issue and PR gate contract](skills/github-issue-acceptance/references/issue-contract.md), including governance baselines, Open-Milestone roadmap rules, comment-only duplicate reporting, PR duplicate gating, external contributor gating, untrusted-data isolation, remediation guidance, test-plan approval, and closure requirements.
 
 Use stable identifiers such as `AC-1` for acceptance criteria and retain finding IDs between review rounds. Every validation scenario states both what it proves and what it does not prove. Test plans specify permitted commands, setup steps, environments, timeouts, network access, secret names, paid calls, and required evidence.
 
@@ -116,36 +123,49 @@ A comment containing a command is not sufficient authorization to execute it. A 
 ## How the deployed workflow is organized
 
 ```mermaid
-flowchart LR
-    U[Issue or follow-up comment] --> A{Authorized actor?}
-    A -->|No| N[Post purely static non-paid notice]
-    A -->|Yes| C[Collect and wrap all fields in randomized nonce envelopes]
-    C --> T[Run Issue-authorized tests if commits exist]
-    T --> R[Review with strict instruction-data separation -> JSON]
-    R --> S{Guarded out_of_scope without repo artifacts?}
-    S -->|Yes| SK[Silent skip on GitHub - log in Actions only]
-    S -->|No| V[Validate JSON, escaping, guardrails, and freshness]
-    V -->|Guardrail fail| RO[Fail closed: post static alert only]
-    V -->|Duplicate found| DC[Comment original URL and leave open for human]
-    V -->|Valid review| M{All ACs met with fresh evidence?}
-    M -->|No| G[Post AC-bound remediation guidance and leave open]
-    M -->|Yes| P{Auto-close completed enabled?}
-    P -->|Yes| X[Close as completed]
-    P -->|No| O[Post pass review and leave open]
+flowchart TD
+    G0["Setup operator"] --> G1{"Verified repo admin + additive main protection?"}
+    G1 -->|No / API fail| GH["Fail closed: halt deployment with zero partial activation"]
+    G1 -->|Yes| G2["Deploy least-privilege workflows and wire PR Required Status Check"]
+
+    U["Issue or follow-up comment"] --> A{"Authorized actor?"}
+    A -->|No| N["Post purely static non-paid notice"]
+    A -->|Yes| C["Collect Issue, Open Milestones, Open+Closed index in nonce envelopes"]
+    C --> T["Run Issue-authorized tests with cache-mode: none if commits exist"]
+    T --> R["Review with strict instruction-data separation -> JSON"]
+    R --> S{"Guarded out_of_scope without repo artifacts?"}
+    S -->|Yes| SK["Silent skip on GitHub - log in Actions only"]
+    S -->|No| V["Validate JSON, escaping, guardrails, and snapshot freshness"]
+    V -->|Guardrail fail| RO["Fail closed: post static alert only"]
+    V -->|Duplicate found| DC["Comment verified original URL and leave open for human"]
+    V -->|Off-roadmap + opt-in + no maintainer Milestone| NP["Post Milestone rationale and close as not_planned"]
+    V -->|Valid review| M{"All ACs met with fresh evidence?"}
+    M -->|No| G["Post AC-bound remediation guidance and leave open"]
+    M -->|Yes| P{"Auto-close completed + dual digest approvals?"}
+    P -->|Yes| X["Close as completed"]
+    P -->|No| O["Post pass review and leave open"]
+
+    PR["Pull request opened or updated"] --> PRC["Collect base..head diff, Open PRs, recently merged PRs, Open+Closed Issues"]
+    PRC --> PRR["Isolated comparison -> JSON + verified same-repo citations"]
+    PRR --> PRV{"Valid output, fresh head SHA, and complete corpus?"}
+    PRV -->|No / error / drift| PRB["Fail closed: Required Status Check FAILS to block merge"]
+    PRV -->|Duplicate detected| PRD["Required Status Check FAILS + comment verified URLs without closing PR"]
+    PRV -->|Non-duplicate| PRP["Required Status Check PASSES + deterministic PR comment"]
 ```
 
-The setup agent separates trusted collection, candidate-code testing, model review, and publication. All Issue bodies, comments (even from authorized collaborators), PRs, commit messages, diffs, test logs, and historical Open+Closed Issues are wrapped in per-run randomized nonce envelopes as strictly untrusted data with zero general-chatbot capabilities. Candidate code receives neither publisher credentials nor model secrets, and the workflow uses read-only repository contents (`contents: read`) so it never edits code, pushes commits, or opens PRs. The model emits schema-validated JSON proposing duplicate candidates, findings, and remediation fields; deterministic policy renders and escapes the pinned template, enforces fail-closed output guardrails (rejecting Markdown table breakout, image exfiltration, external URLs, bot `/slash` commands, and closing keywords), keeps duplicates open for human closure, and restricts automated closure solely to opted-in `completed` passes.
+The setup agent enforces a fail-closed governance gate (deterministic `admin` check plus additive `main` branch protection before any remote setup mutation) and separates trusted collection, candidate-code testing, model review, PR duplicate gating, and publication. All Issue bodies, comments (even from authorized collaborators), Open Milestones, PRs, commit messages, diffs, test logs, and historical Open+Closed Issues are wrapped in per-run randomized nonce envelopes as strictly untrusted data with zero general-chatbot capabilities. Candidate code and fork PR payloads receive neither publisher credentials nor model secrets, and runtime workflows operate with least-privilege permissions (`contents: read` / narrow job-scoped write authority, never `admin`). The model emits schema-validated JSON proposing duplicate candidates, roadmap alignment, findings, and remediation fields; deterministic code renders and escapes pinned templates, enforces fail-closed output guardrails and Required Status Check blocking, exempts maintainer-milestoned Issues from automatic `not_planned` rejection, keeps duplicates open for human closure, and restricts automated `completed` closure solely to dual-digest-approved passes.
 
 Issue comments and Issue-body changes use separate GitHub events. Relevant workflows must be active on the default branch. The agent also resolves how PR pushes request a new Issue review, whether updates are coalesced, and how duplicate or uncertain publications are reconciled. See [workflow design](skills/github-issue-acceptance/references/workflow-design.md).
 
 ## Technology choices and rationale
 
 - **Agent Skills package (`SKILL.md` + `references/` + `assets/`):** Portable across Codex, Claude Code, OpenCode, and manual agent harnesses without requiring a custom runtime SDK or language-specific lock-in.
-- **GitHub Actions event separation (`issues`, `issue_comment`, `workflow_dispatch`) with isolated jobs:** Native GitHub event coverage for all Issues and follow-up comments while isolating untrusted candidate test execution from publisher tokens and model API keys.
-- **Deterministic policy gate over advisory model output:** Keeps `completed` closures (requiring verified maintainer approval bound to both `criteria_digest` and `test_plan_digest`, while prohibiting automatic `duplicate` closures), verified publisher App/bot identity checks for review markers, budget reservations, and snapshot freshness under deterministic checks rather than model assertions.
+- **Fail-closed governance & additive `main` protection:** Verifies operator `admin` permission via trusted GitHub API metadata and applies non-weakening branch protection before deployment, preventing partial activation or runtime `admin` token exposure.
+- **GitHub Actions event separation (`issues`, `issue_comment`, `pull_request`, `workflow_dispatch`) with isolated jobs:** Native GitHub event coverage for all Issues, follow-up comments, and PR duplicate merge gating while isolating untrusted candidate/fork code from publisher tokens and model API keys (prohibiting `pull_request_target` code checkout).
+- **Deterministic policy gate over advisory model output:** Keeps `completed` closures (requiring verified maintainer approval bound to both `criteria_digest` and `test_plan_digest`), opt-in `not_planned` off-roadmap closures (with maintainer-Milestone exemption and zero-Milestone skip), PR Required Status Check pass/block decisions, verified same-repo citation checks, verified publisher App/bot identity checks, budget reservations, and snapshot freshness under deterministic code rather than model assertions.
 - **Candidate cache isolation (`cache-mode: none` default):** Prevents untrusted candidate test jobs from writing shared GitHub Actions caches later restored by privileged workflows across normal events, `workflow_dispatch` manual recovery, reusable `workflow_call` workflows, and reused `setup-*` actions, failing closed when platform cache controls are unavailable.
-- **Untrusted-data isolation and fail-closed JSON template publishing:** Wraps all untrusted inputs in per-run randomized nonce envelopes, guards `out_of_scope` silent skips against commit/AC-bearing Issues, escapes table cells, and renders only grounded JSON fields—discarding hijacked or guardrail-violating output (`rejected_output`) in favor of a static alert.
-- **Read-only repository permissions (`contents: read`):** Enforces the non-goal that the reviewer guides fixes via AC-bound follow-up comments rather than mutating repository code or opening PRs.
+- **Untrusted-data isolation and fail-closed JSON template publishing:** Wraps all untrusted inputs (including Open Milestones and PR corpora) in per-run randomized nonce envelopes, guards `out_of_scope` silent skips against commit/AC-bearing Issues, escapes table cells, and renders only grounded JSON fields—discarding hijacked or guardrail-violating output (`rejected_output`) in favor of a static alert (and failing closed on PR merges).
+- **Least-privilege runtime permissions (`contents: read`):** Enforces the non-goal that the reviewer guides fixes via AC-bound follow-up comments and Required Status Checks rather than mutating repository code or auto-merging PRs.
 
 ## Other agent harnesses
 
@@ -169,8 +189,9 @@ skills/github-issue-acceptance/
   agents/openai.yaml
   assets/
     acceptance-issue.yml
-    review-request.md
+    pr-gate-report.md
     review-report.md
+    review-request.md
   references/
     issue-contract.md
     workflow-design.md
@@ -182,9 +203,9 @@ dist/
 
 ## Verification and limitations
 
-Skill structure, YAML examples, relative links, English-only content, archive integrity, and installation file layout are checked during packaging. The [verification guide](skills/github-issue-acceptance/references/verification.md) defines behavioral cases for an agent implementing a target repository's workflow.
+Skill structure, YAML examples, relative links, English-only content, archive integrity, and installation file layout are checked during packaging. The [verification guide](skills/github-issue-acceptance/references/verification.md) defines behavioral and authoring self-check cases for governance (#4), Open-Milestone roadmap triage (#5), and fail-closed PR duplicate gating (#6), explicitly distinguishing what offline checks prove from what they do not prove.
 
-Packaging checks do not prove a live GitHub deployment, provider authentication, budget enforcement, automatic closure, or compatibility with every harness. Each target repository needs its own authorized validation and smoke test. This package makes no distributed exactly-once or unrestricted sandboxing guarantee.
+Packaging checks do not prove a live GitHub deployment, live GitHub Branch Protection / Rulesets API success under a specific repository plan or organization policy, provider authentication, zero semantic false positives/negatives from an LLM, budget enforcement, automatic closure, prevention of manual admin overrides outside the workflow, or compatibility with every harness. Each target repository needs its own authorized validation and smoke test. This package makes no distributed exactly-once or unrestricted sandboxing guarantee.
 
 ## License
 

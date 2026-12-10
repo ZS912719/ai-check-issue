@@ -102,3 +102,22 @@ Applied three single-responsibility commits across `skills/github-issue-acceptan
 ### Verification scope
 
 Validate YAML syntax, metadata version `0.2.0`, relative Markdown links, absence of CJK characters or machine-specific absolute paths in committed files, exact 9-file ZIP content equivalence, and SHA-256 checksum match. Local static checks verify specification consistency and packaging; they do not execute paid model calls, candidate test code, live GitHub event delivery, hosted cache-poisoning demonstrations, or target-repository enforcement.
+
+## Milestone v0.3.0 specifications, verification, and packaging (0.3.0)
+
+### Reproducible request
+
+Advance the `v0.3.0` milestone sequentially across Issues `#4` through `#8` with single-responsibility Conventional Commits while preserving the 3 prior local logo commits on `main`, without creating a `v0.3.0` Git tag or publishing a GitHub Release, and keeping all Issues open for human review:
+1. Issue `#4` (`feat(governance)`): require deterministic operator `admin` permission verification and fail-closed additive `main` branch protection before any remote deployment mutations, strictly separating setup-time `admin` authority from runtime least-privilege workflow tokens.
+2. Issue `#5` (`feat(triage)`): collect all Open Milestones (titles and descriptions) in randomized nonce envelopes, skip rejection cleanly when zero Open Milestones exist, exempt Issues already assigned to a Milestone by a maintainer, support explicit user opt-in for `not_planned` off-roadmap closure, and fail closed on API errors, truncation, drift, or `rejected_output`.
+3. Issue `#6` (`feat(pr-gate)`): add a fail-closed PR duplicate-functionality merge gate comparing `base_sha..head_sha` diffs against Open PRs, configurable recently merged PRs, and Open/Closed Issues, enforcing verified same-repo citations, fork PR secret isolation (forbidding `pull_request_target` code checkout), a named Required Status Check, and a dedicated `assets/pr-gate-report.md` template.
+4. Issue `#7` (`test(v0.3.0)`): add behavioral and authoring self-check verification cases in `references/verification.md` for `#4`–`#6`, explicitly separating what is proved from what is not proved.
+5. Issue `#8` (`chore(release)`): bump `SKILL.md` `metadata.version` to `0.3.0`, update `agents/openai.yaml`, `README.md`, and `AI_LOG.md`, rebuild and checksum-verify the 10-file `dist/github-issue-acceptance.zip` archive, synchronize the GitHub repository description, and record prompt history.
+
+### Approach and updated contents
+
+Updated `skills/github-issue-acceptance/` (`SKILL.md`, `agents/openai.yaml`, `references/issue-contract.md`, `references/workflow-design.md`, `references/verification.md`, `assets/review-report.md`, and new `assets/pr-gate-report.md`), updated `README.md` (strictly relative paths) and `AI_LOG.md`, rebuilt `dist/github-issue-acceptance.zip` and `dist/github-issue-acceptance.zip.sha256` (10 files), and recorded the task prompt in `docs/prompts/2026-12-10-advance-v0-3-0-milestone.md`.
+
+### Verification scope
+
+Validate YAML structure/syntax across `SKILL.md` frontmatter, `agents/openai.yaml`, `assets/acceptance-issue.yml`, `assets/review-request.md`, and `references/issue-contract.md` using an offline pure-Python YAML subset validator (since `PyYAML` is not installed locally, full third-party YAML 1.2 parser validation was not run); verify `metadata.version == "0.3.0"`; verify all internal relative Markdown links; verify zero CJK characters and zero machine-specific absolute paths in committed files; and verify exact 10-file ZIP equivalence and SHA-256 checksum match. Offline validation does not prove live GitHub Branch Protection / Rulesets API execution, live workflow activation on a target `main` branch, live LLM semantic accuracy, or paid provider execution.
