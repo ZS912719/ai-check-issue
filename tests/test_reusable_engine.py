@@ -24,12 +24,14 @@ import json
 import os
 import tempfile
 import unittest
+import urllib.parse
 from pathlib import Path
 from typing import Any
 
 from engine.issue_acceptance.cli import run_collect, run_publish, run_review, run_tests_stage
 from engine.issue_acceptance.config import ConfigError, load_config
 from engine.issue_acceptance.github_api import (
+    BudgetLedgerError,
     GitHubAPIError,
     GitHubClient,
     is_halted_placeholder_comment,
@@ -519,6 +521,287 @@ class TestReusableEngine(unittest.TestCase):
             gh = GitHubClient(token="tok", transport=fake.transport)
             counted = gh.count_utc_day_paid_reviews("owner", "demo", "issue-acceptance.yml", current_run_id=999, utc_date="2026-12-10")
             self.assertEqual(counted, 2)
+
+    @staticmethod
+    def _one_call_budget_config(tmp_dir: str) -> Any:
+        return load_config(
+            _write_config(
+                tmp_dir,
+                {
+                    "budget": {
+                        "max_cost_usd_per_review": 0.10,
+                        "daily_budget_usd": 0.10,
+                        "conservative_max_paid_reviews_per_day": 1,
+                    }
+                },
+            ),
+            env={},
+        )
+
+    @staticmethod
+    def _minimal_review_packet() -> dict[str, Any]:
+        return {
+            "repository": "owner/demo",
+            "issue_number": 10,
+            "issue_state": "open",
+            "issue_title": "Demo",
+            "issue_body": "Body",
+            "actor": "maintainer",
+            "repo_artifacts": {"has_any_repo_artifact": True},
+            "criteria": [{"id": "AC-1", "text": "x"}],
+            "criteria_digest": "c" * 64,
+            "test_plan": {"status": "empty", "tests": []},
+            "test_plan_digest": "p" * 64,
+            "approval": {"criteria_approved": False, "test_plan_approved": False, "status": "pending"},
+            "delivery": {"status": "commitless", "base_sha": None, "head_sha": None, "changed_files": []},
+            "open_milestones": {"records": [], "count": 0, "truncated": False, "api_error": None, "snapshot_digest": ""},
+            "historical_issues": {"records": [], "examined_count": 0, "pages_fetched": 1, "truncated": False},
+            "comments": [],
+            "has_maintainer_milestone": False,
+        }
+
+    def test_issue_13_run_list_page_2_paid_review_blocks_admission(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = self._one_call_budget_config(tmp)
+            requested_pages: list[int] = []
+            provider_calls = 0
+
+            def transport(method: str, url: str, headers: dict[str, str], body_bytes: bytes | None) -> tuple[int, bytes, dict[str, str]]:
+                parsed = urllib.parse.urlparse(url)
+                qs = urllib.parse.parse_qs(parsed.query)
+                if "/actions/workflows/" in parsed.path and parsed.path.endswith("/runs"):
+                    page = int(qs.get("page", ["1"])[0])
+                    requested_pages.append(page)
+                    if page == 1:
+                        runs = [{"id": 1000 + i, "created_at": "2026-12-11T00:01:00Z"} for i in range(100)]
+                    elif page == 2:
+                        runs = [{"id": 1100, "created_at": "2026-12-11T00:02:00Z"}]
+                    else:
+                        runs = []
+                    return 200, json.dumps({"total_count": 101, "workflow_runs": runs}).encode("utf-8"), {}
+                if "/actions/runs/" in parsed.path and parsed.path.endswith("/jobs"):
+                    rid = int(parsed.path.split("/actions/runs/")[1].split("/jobs")[0])
+                    job_id = rid * 10
+                    return 200, json.dumps({
+                        "total_count": 1,
+                        "jobs": [{"id": job_id, "name": "review", "status": "completed", "conclusion": "success"}],
+                    }).encode("utf-8"), {}
+                return 404, b"{}", {}
+
+            def provider_transport(url: str, headers: dict[str, str], body: bytes, timeout: int) -> tuple[int, bytes]:
+                nonlocal provider_calls
+                provider_calls += 1
+                return 200, json.dumps({"choices": [{"finish_reason": "stop", "message": {"content": "{}"}}]}).encode("utf-8")
+
+            gh = GitHubClient(token="tok", transport=transport)
+            result = run_review(
+                config=cfg,
+                github=gh,
+                packet=self._minimal_review_packet(),
+                test_evidence={"overall_status": "skipped", "all_required_passed": False, "results": []},
+                api_key="sk-test-key",
+                current_run_id=9999,
+                utc_date="2026-12-11",
+                provider_transport=provider_transport,
+                billing_classifier=lambda job: "potentially_billed" if int(job["id"]) == 11000 else "non_billed",
+            )
+            self.assertEqual(requested_pages, [1, 2])
+            self.assertEqual(result["status"], "budget_exhausted")
+            self.assertEqual(result["billing_class"], "non_billed")
+            self.assertEqual(provider_calls, 0)
+
+    def test_issue_13_run_list_truncated_fails_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = self._one_call_budget_config(tmp)
+            provider_calls = 0
+
+            def transport(method: str, url: str, headers: dict[str, str], body_bytes: bytes | None) -> tuple[int, bytes, dict[str, str]]:
+                parsed = urllib.parse.urlparse(url)
+                qs = urllib.parse.parse_qs(parsed.query)
+                if "/actions/workflows/" in parsed.path and parsed.path.endswith("/runs"):
+                    page = int(qs.get("page", ["1"])[0])
+                    runs = [{"id": 1000 + i, "created_at": "2026-12-11T00:01:00Z"} for i in range(100)] if page == 1 else []
+                    return 200, json.dumps({"total_count": 101, "workflow_runs": runs}).encode("utf-8"), {}
+                if "/actions/runs/" in parsed.path and parsed.path.endswith("/jobs"):
+                    return 200, json.dumps({"total_count": 0, "jobs": []}).encode("utf-8"), {}
+                return 404, b"{}", {}
+
+            def provider_transport(url: str, headers: dict[str, str], body: bytes, timeout: int) -> tuple[int, bytes]:
+                nonlocal provider_calls
+                provider_calls += 1
+                return 200, b"{}"
+
+            gh = GitHubClient(token="tok", transport=transport)
+            with self.assertRaises(BudgetLedgerError):
+                gh.count_utc_day_paid_reviews("owner", "demo", "issue-acceptance.yml", 9999, "2026-12-11")
+
+            result = run_review(
+                config=cfg,
+                github=gh,
+                packet=self._minimal_review_packet(),
+                test_evidence={"overall_status": "skipped", "all_required_passed": False, "results": []},
+                api_key="sk-test-key",
+                current_run_id=9999,
+                utc_date="2026-12-11",
+                provider_transport=provider_transport,
+            )
+            self.assertEqual(result["status"], "budget_exhausted")
+            self.assertEqual(result["billing_class"], "non_billed")
+            self.assertEqual(provider_calls, 0)
+
+    def test_issue_13_job_list_page_2_paid_review_blocks_admission(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = self._one_call_budget_config(tmp)
+            job_pages: list[int] = []
+            provider_calls = 0
+
+            def transport(method: str, url: str, headers: dict[str, str], body_bytes: bytes | None) -> tuple[int, bytes, dict[str, str]]:
+                parsed = urllib.parse.urlparse(url)
+                qs = urllib.parse.parse_qs(parsed.query)
+                if "/actions/workflows/" in parsed.path and parsed.path.endswith("/runs"):
+                    return 200, json.dumps({
+                        "total_count": 1,
+                        "workflow_runs": [{"id": 500, "created_at": "2026-12-11T00:01:00Z"}],
+                    }).encode("utf-8"), {}
+                if "/actions/runs/500/jobs" in parsed.path:
+                    page = int(qs.get("page", ["1"])[0])
+                    job_pages.append(page)
+                    if page == 1:
+                        jobs = [{"id": 5000 + i, "name": "other-job", "status": "completed", "conclusion": "success"} for i in range(20)]
+                    elif page == 2:
+                        jobs = [{"id": 5020, "name": "review", "status": "completed", "conclusion": "success"}]
+                    else:
+                        jobs = []
+                    return 200, json.dumps({"total_count": 21, "jobs": jobs}).encode("utf-8"), {}
+                return 404, b"{}", {}
+
+            def provider_transport(url: str, headers: dict[str, str], body: bytes, timeout: int) -> tuple[int, bytes]:
+                nonlocal provider_calls
+                provider_calls += 1
+                return 200, b"{}"
+
+            gh = GitHubClient(token="tok", transport=transport)
+            result = run_review(
+                config=cfg,
+                github=gh,
+                packet=self._minimal_review_packet(),
+                test_evidence={"overall_status": "skipped", "all_required_passed": False, "results": []},
+                api_key="sk-test-key",
+                current_run_id=9999,
+                utc_date="2026-12-11",
+                provider_transport=provider_transport,
+                billing_classifier=lambda job: "potentially_billed",
+            )
+            self.assertEqual(job_pages, [1, 2])
+            self.assertEqual(result["status"], "budget_exhausted")
+            self.assertEqual(result["billing_class"], "non_billed")
+            self.assertEqual(provider_calls, 0)
+
+    def test_issue_13_job_list_truncated_fails_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = self._one_call_budget_config(tmp)
+            provider_calls = 0
+
+            def transport(method: str, url: str, headers: dict[str, str], body_bytes: bytes | None) -> tuple[int, bytes, dict[str, str]]:
+                parsed = urllib.parse.urlparse(url)
+                qs = urllib.parse.parse_qs(parsed.query)
+                if "/actions/workflows/" in parsed.path and parsed.path.endswith("/runs"):
+                    return 200, json.dumps({
+                        "total_count": 1,
+                        "workflow_runs": [{"id": 500, "created_at": "2026-12-11T00:01:00Z"}],
+                    }).encode("utf-8"), {}
+                if "/actions/runs/500/jobs" in parsed.path:
+                    page = int(qs.get("page", ["1"])[0])
+                    jobs = (
+                        [{"id": 5000 + i, "name": "other-job", "status": "completed", "conclusion": "success"} for i in range(20)]
+                        if page == 1
+                        else []
+                    )
+                    return 200, json.dumps({"total_count": 21, "jobs": jobs}).encode("utf-8"), {}
+                return 404, b"{}", {}
+
+            def provider_transport(url: str, headers: dict[str, str], body: bytes, timeout: int) -> tuple[int, bytes]:
+                nonlocal provider_calls
+                provider_calls += 1
+                return 200, b"{}"
+
+            gh = GitHubClient(token="tok", transport=transport)
+            with self.assertRaises(BudgetLedgerError):
+                gh.count_utc_day_paid_reviews("owner", "demo", "issue-acceptance.yml", 9999, "2026-12-11")
+
+            result = run_review(
+                config=cfg,
+                github=gh,
+                packet=self._minimal_review_packet(),
+                test_evidence={"overall_status": "skipped", "all_required_passed": False, "results": []},
+                api_key="sk-test-key",
+                current_run_id=9999,
+                utc_date="2026-12-11",
+                provider_transport=provider_transport,
+            )
+            self.assertEqual(result["status"], "budget_exhausted")
+            self.assertEqual(result["billing_class"], "non_billed")
+            self.assertEqual(provider_calls, 0)
+
+    def test_issue_13_ledger_api_error_and_paginated_annotations_fail_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = self._one_call_budget_config(tmp)
+            provider_calls = 0
+
+            def failing_transport(method: str, url: str, headers: dict[str, str], body_bytes: bytes | None) -> tuple[int, bytes, dict[str, str]]:
+                return 500, b"{}", {}
+
+            def provider_transport(url: str, headers: dict[str, str], body: bytes, timeout: int) -> tuple[int, bytes]:
+                nonlocal provider_calls
+                provider_calls += 1
+                return 200, b"{}"
+
+            failing_gh = GitHubClient(token="tok", transport=failing_transport)
+            err_result = run_review(
+                config=cfg,
+                github=failing_gh,
+                packet=self._minimal_review_packet(),
+                test_evidence={"overall_status": "skipped", "all_required_passed": False, "results": []},
+                api_key="sk-test-key",
+                current_run_id=9999,
+                utc_date="2026-12-11",
+                provider_transport=provider_transport,
+            )
+            self.assertEqual(err_result["status"], "budget_exhausted")
+            self.assertEqual(err_result["billing_class"], "non_billed")
+            self.assertEqual(provider_calls, 0)
+
+            ann_pages: list[int] = []
+
+            def paged_ann_transport(method: str, url: str, headers: dict[str, str], body_bytes: bytes | None) -> tuple[int, bytes, dict[str, str]]:
+                parsed = urllib.parse.urlparse(url)
+                qs = urllib.parse.parse_qs(parsed.query)
+                if "/actions/workflows/" in parsed.path and parsed.path.endswith("/runs"):
+                    return 200, json.dumps({
+                        "total_count": 1,
+                        "workflow_runs": [{"id": 700, "created_at": "2026-12-11T00:01:00Z"}],
+                    }).encode("utf-8"), {}
+                if "/actions/runs/700/jobs" in parsed.path:
+                    return 200, json.dumps({
+                        "total_count": 1,
+                        "jobs": [{"id": 7001, "name": "review", "status": "completed", "conclusion": "success"}],
+                    }).encode("utf-8"), {}
+                if "/check-runs/7001/annotations" in parsed.path:
+                    page = int(qs.get("page", ["1"])[0])
+                    ann_pages.append(page)
+                    if page == 1:
+                        anns = [{"title": "other", "message": "info"} for _ in range(50)]
+                    elif page == 2:
+                        anns = [{"title": "issue-acceptance-billing", "message": "billing_class=potentially_billed"}]
+                    else:
+                        anns = []
+                    return 200, json.dumps(anns).encode("utf-8"), {}
+                return 404, b"{}", {}
+
+            ann_gh = GitHubClient(token="tok", transport=paged_ann_transport)
+            counted = ann_gh.count_utc_day_paid_reviews("owner", "demo", "issue-acceptance.yml", 9999, "2026-12-11")
+            self.assertEqual(ann_pages, [1, 2])
+            self.assertEqual(counted, 1)
 
     def test_issue_14_trusted_registry_and_reusable_workflow_invariants(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

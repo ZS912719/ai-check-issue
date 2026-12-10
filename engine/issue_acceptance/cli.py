@@ -12,6 +12,7 @@ from typing import Any, Callable
 
 from .config import ConfigError, PipelineConfig, load_config
 from .github_api import (
+    BudgetLedgerError,
     GitHubAPIError,
     GitHubClient,
     extract_review_key_from_comment,
@@ -414,14 +415,25 @@ def run_review(
         started_today = prior_paid_reviews_today
     elif github is not None:
         owner, repo = config.owner_repo
-        started_today = github.count_utc_day_paid_reviews(
-            owner,
-            repo,
-            workflow_file,
-            current_run_id=current_run_id,
-            utc_date=today,
-            billing_classifier=billing_classifier,
-        )
+        try:
+            started_today = github.count_utc_day_paid_reviews(
+                owner,
+                repo,
+                workflow_file,
+                current_run_id=current_run_id,
+                utc_date=today,
+                billing_classifier=billing_classifier,
+            )
+        except (BudgetLedgerError, GitHubAPIError) as exc:
+            return {
+                "status": "budget_exhausted",
+                "verdict": "budget_exhausted",
+                "reason": f"Daily UTC budget ledger incomplete or unavailable ({exc}); failing closed to prevent overspend",
+                "billing_class": "non_billed",
+                "calls_made": 0,
+                "usage": {"utc_date": today, "ledger_error": str(exc)},
+                "payload": None,
+            }
     else:
         started_today = 0
 

@@ -32,6 +32,10 @@ class GitHubAPIError(RuntimeError):
         self.status = status
 
 
+class BudgetLedgerError(RuntimeError):
+    """Raised when daily UTC budget ledger history is incomplete, truncated, malformed, or unavailable."""
+
+
 class _StrictGitHubRedirectHandler(urllib.request.HTTPRedirectHandler):
     """Block redirects outside api.github.com and strip Authorization headers."""
 
@@ -607,33 +611,142 @@ class GitHubClient:
             "pr_body": pr_body,
         }
 
-    def _is_confirmed_non_billed_job(self, owner: str, repo: str, job: dict[str, Any]) -> bool:
-        """Check trusted GitHub check-run annotations for deterministic billing_class=non_billed.
+    def _is_confirmed_non_billed_job(
+        self,
+        owner: str,
+        repo: str,
+        job: dict[str, Any],
+        max_pages: int = 5,
+        per_page: int = 50,
+    ) -> bool:
+        """Paginate check-run annotations for deterministic billing_class=non_billed.
 
         Fails closed (returns False -> counted conservatively as billed) if annotations
-        cannot be loaded, are empty, or contain anything other than billing_class=non_billed.
+        cannot be loaded, are truncated at max_pages, are empty, or contain anything other
+        than billing_class=non_billed.
         """
         job_id = job.get("id")
         if not job_id:
             return False
-        try:
-            annotations = self.request_json(
-                "GET",
-                f"/repos/{owner}/{repo}/check-runs/{int(job_id)}/annotations",
-            )
-        except GitHubAPIError:
-            return False
-        if not isinstance(annotations, list):
-            return False
         found_classes: set[str] = set()
-        for ann in annotations:
-            if not isinstance(ann, dict):
-                continue
-            if str(ann.get("title") or "").strip() == "issue-acceptance-billing":
-                msg = str(ann.get("message") or "").strip()
-                if msg in {"billing_class=non_billed", "billing_class=potentially_billed"}:
-                    found_classes.add(msg)
+        for page in range(1, max_pages + 1):
+            try:
+                batch = self.request_json(
+                    "GET",
+                    f"/repos/{owner}/{repo}/check-runs/{int(job_id)}/annotations?per_page={per_page}&page={page}",
+                )
+            except GitHubAPIError:
+                return False
+            if not isinstance(batch, list):
+                return False
+            for ann in batch:
+                if not isinstance(ann, dict):
+                    continue
+                if str(ann.get("title") or "").strip() == "issue-acceptance-billing":
+                    msg = str(ann.get("message") or "").strip()
+                    if msg in {"billing_class=non_billed", "billing_class=potentially_billed"}:
+                        found_classes.add(msg)
+            if len(batch) < per_page:
+                break
+            if page == max_pages:
+                return False
         return found_classes == {"billing_class=non_billed"}
+
+    def _paginate_counted_collection(
+        self,
+        path_builder: Callable[[int], str],
+        list_key: str,
+        label: str,
+        per_page: int,
+        max_pages: int,
+    ) -> list[dict[str, Any]]:
+        """Paginate a GitHub Actions collection and fail closed on truncation or total_count mismatch."""
+        items: list[dict[str, Any]] = []
+        seen_keys: set[tuple[Any, ...]] = set()
+        expected_total: int | None = None
+
+        for page in range(1, max_pages + 1):
+            resp = self.request_json("GET", path_builder(page))
+            if not isinstance(resp, dict):
+                raise BudgetLedgerError(f"Malformed {label} response on page {page}: expected JSON object")
+            batch = resp.get(list_key)
+            if not isinstance(batch, list):
+                raise BudgetLedgerError(f"Malformed {label} response on page {page}: missing list '{list_key}'")
+            if "total_count" in resp and resp.get("total_count") is not None:
+                tc = resp["total_count"]
+                if not isinstance(tc, int) or isinstance(tc, bool) or tc < 0:
+                    raise BudgetLedgerError(f"Invalid total_count in {label} response on page {page}: {tc!r}")
+                expected_total = tc if expected_total is None else max(expected_total, tc)
+
+            added_this_page = 0
+            for idx, item in enumerate(batch):
+                if not isinstance(item, dict):
+                    raise BudgetLedgerError(f"Malformed item in {label} page {page}: expected JSON object")
+                item_id = item.get("id")
+                dedup_key: tuple[Any, ...] = (
+                    ("id", int(item_id))
+                    if isinstance(item_id, int) and not isinstance(item_id, bool)
+                    else ("pos", page, idx)
+                )
+                if dedup_key not in seen_keys:
+                    seen_keys.add(dedup_key)
+                    items.append(item)
+                    added_this_page += 1
+
+            if not batch or added_this_page == 0:
+                break
+            if expected_total is not None and len(items) >= expected_total:
+                break
+            if expected_total is None and len(batch) < per_page:
+                break
+            if page == max_pages:
+                raise BudgetLedgerError(
+                    f"{label} pagination reached max_pages={max_pages} with {len(items)} item(s)"
+                    + (f" of expected total_count={expected_total}" if expected_total is not None else "")
+                )
+
+        if expected_total is not None and len(items) < expected_total:
+            raise BudgetLedgerError(
+                f"Incomplete {label} history: collected {len(items)} item(s) but total_count={expected_total}"
+            )
+        return items
+
+    def _fetch_all_workflow_runs_for_day(
+        self,
+        owner: str,
+        repo: str,
+        workflow_file: str,
+        utc_date: str,
+        per_page: int = 100,
+        max_pages: int = 10,
+    ) -> list[dict[str, Any]]:
+        encoded_wf = urllib.parse.quote(workflow_file)
+        return self._paginate_counted_collection(
+            path_builder=lambda page: (
+                f"/repos/{owner}/{repo}/actions/workflows/{encoded_wf}/runs"
+                f"?created=>={utc_date}T00:00:00Z&per_page={per_page}&page={page}"
+            ),
+            list_key="workflow_runs",
+            label="workflow_runs",
+            per_page=per_page,
+            max_pages=max_pages,
+        )
+
+    def _fetch_all_jobs_for_run(
+        self,
+        owner: str,
+        repo: str,
+        run_id: int,
+        per_page: int = 100,
+        max_pages: int = 10,
+    ) -> list[dict[str, Any]]:
+        return self._paginate_counted_collection(
+            path_builder=lambda page: f"/repos/{owner}/{repo}/actions/runs/{run_id}/jobs?per_page={per_page}&page={page}",
+            list_key="jobs",
+            label=f"run_{run_id}_jobs",
+            per_page=per_page,
+            max_pages=max_pages,
+        )
 
     def count_utc_day_paid_reviews(
         self,
@@ -643,13 +756,18 @@ class GitHubClient:
         current_run_id: int | None,
         utc_date: str,
         billing_classifier: Callable[[dict[str, Any]], str | None] | None = None,
+        max_run_pages: int = 10,
+        max_job_pages: int = 10,
     ) -> int:
-        """Count prior review jobs in the UTC day, excluding only deterministically verified non_billed runs."""
-        runs_resp = self.request_json(
-            "GET",
-            f"/repos/{owner}/{repo}/actions/workflows/{urllib.parse.quote(workflow_file)}/runs?created=>={utc_date}T00:00:00Z&per_page=100",
+        """Count all prior review jobs in the UTC day, failing closed on incomplete history."""
+        runs = self._fetch_all_workflow_runs_for_day(
+            owner,
+            repo,
+            workflow_file,
+            utc_date,
+            per_page=100,
+            max_pages=max_run_pages,
         )
-        runs = runs_resp.get("workflow_runs") or []
         started_reviews = 0
         for run in runs:
             run_id = int(run.get("id") or 0)
@@ -658,8 +776,14 @@ class GitHubClient:
             created_at = str(run.get("created_at") or "")
             if not created_at.startswith(utc_date):
                 continue
-            jobs_resp = self.request_json("GET", f"/repos/{owner}/{repo}/actions/runs/{run_id}/jobs?per_page=20")
-            for job in jobs_resp.get("jobs") or []:
+            jobs = self._fetch_all_jobs_for_run(
+                owner,
+                repo,
+                run_id,
+                per_page=100,
+                max_pages=max_job_pages,
+            )
+            for job in jobs:
                 job_name = str(job.get("name") or "")
                 if job_name != "review" and not job_name.endswith("/ review"):
                     continue
