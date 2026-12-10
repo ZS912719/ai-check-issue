@@ -77,6 +77,15 @@ For an aggregate ceiling reserve the conservative per-call maximum against a tru
 
 Keep budget policy, actor scope, closure policy, runner definitions and trusted-tool revision outside model control and untrusted Issue edits. When the user leaves model choice unspecified, only the `deepseek`/`deepseek-flash` connection defaults above apply; budget ceilings and closure policies remain unassumed until confirmed.
 
+### Billing classification and conservative daily ledger accounting
+
+Record an explicit `billing_class` field in every `review-result` artifact and `review` job step output/summary so conservative daily quota accounting distinguishes confirmed non-billed local/client rejections from potentially billed requests:
+
+- **Confirmed non-billed (`non_billed`):** `missing_secret`, `data_sharing_not_approved`, local configuration or endpoint/unapproved-redirect blocks before dispatch, HTTP `400`/`401`/`403` client rejections prior to model generation, and `budget_exhausted`.
+- **Potentially billed (`potentially_billed`):** `ok` (HTTP `200`, including downstream `JSONDecodeError`, truncated completions, or guardrail `rejected_output`), HTTP `429` or `5xx` responses (including retries), transport/read timeouts, mid-call cancellations, and any prior run whose billing status or artifact metadata is missing, expired, or ambiguous.
+
+Serialized `review` concurrency (`cancel-in-progress: false`) performs pre-call reservation against the configured daily ceiling before dispatching a provider call. When counting prior runs in the current UTC day, the ledger may exclude only prior runs deterministically verified as `non_billed` (for example, via a matching `billing_class: non_billed` artifact or trusted step summary on that run—never from untrusted Issue text or unverified self-reported skips). Whenever prior run evidence is unavailable or ambiguous, the ledger must fail closed and count the started `review` job conservatively toward the daily ceiling, reconciling reported `usage` tokens without ever allowing concurrent over-admission or exceeding the daily dollar cap.
+
 ## Repository governance and branch protection (setup gate)
 
 Before making any remote setup mutation (creating setup branches/PRs, configuring repository variables/secrets, pushing workflow files, or activating the pipeline), the setup agent must execute a fail-closed governance gate:
