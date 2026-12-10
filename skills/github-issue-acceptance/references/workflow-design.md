@@ -149,6 +149,56 @@ Every abnormal or incomplete evaluation condition **must fail closed** (Required
 
 ## Deployment
 
+### Distribution modes (Reusable Workflow vs. standalone fallback)
+
+Prefer the versioned **Reusable Workflow** distribution when organization policies permit `uses:` across repositories; keep standalone per-repository generation as an explicit fallback when external reusable workflows are disallowed:
+
+1. **Recommended — SHA-pinned Reusable Workflow (`ZS912719/ai-check-issue/.github/workflows/issue-acceptance-reusable.yml@<40-char-SHA>`):**
+   - Target repositories store only `.github/issue-acceptance/config.json`, optional `.github/issue-acceptance/test-registry.json` (trusted default-branch JSON mapping allowed `test_id` keys to exact `argv` arrays), Issue/PR report templates, and a lightweight caller `.github/workflows/issue-acceptance.yml`.
+   - Callers **must** pin the reusable workflow reference (`uses: ...@<40-char-SHA>`) and `engine_ref` to an immutable 40-character commit SHA (or an approved SHA-pinned organization mirror) and declare `cache-mode: none` at workflow scope so GitHub Actions propagates cache isolation downward into every called job.
+   - Secret and write-token isolation remain strictly enforced across the reusable boundary: `provider_api_key` is passed only to the isolated `review` job, `issues: write` is scoped strictly to `publish`, and `run_authorized_tests` reads `.github/issue-acceptance/test-registry.json` solely from the target repository's trusted default branch (never from candidate commits).
+   - Minimal caller blueprint (using Node 24-compatible trigger semantics and SHA-pinned reusable reference):
+
+```yaml
+name: issue-acceptance
+on:
+  issues:
+    types: [opened, edited, reopened]
+  issue_comment:
+    types: [created, edited]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        required: true
+        type: string
+      force_rereview:
+        required: false
+        type: boolean
+        default: false
+cache-mode: none
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+  actions: read
+jobs:
+  acceptance:
+    if: github.event_name != 'issue_comment' || github.event.issue.pull_request == null
+    uses: ZS912719/ai-check-issue/.github/workflows/issue-acceptance-reusable.yml@0123456789abcdef0123456789abcdef01234567
+    with:
+      config_path: .github/issue-acceptance/config.json
+      test_registry_path: .github/issue-acceptance/test-registry.json
+      default_branch: main
+      engine_ref: 0123456789abcdef0123456789abcdef01234567
+      issue_number: "${{ github.event.issue.number || inputs.issue_number }}"
+      force_rereview: ${{ inputs.force_rereview || false }}
+    secrets:
+      provider_api_key: ${{ secrets.DEEPSEEK_API_KEY }}
+```
+
+2. **Fallback — Standalone per-repository workflow:**
+   - When an organization disables external reusable workflows, generate the four isolated jobs (`collect`, `run_authorized_tests`, `review`, `publish`) and supporting scripts directly inside the target repository while preserving identical `cache-mode: none`, least-privilege permissions, nonce envelopes, and deterministic output guardrails.
+
 Reuse suitable existing adapters. Follow branch/PR and protected-branch rules. Configure only confirmed variable/secret names, actor allowlist, and closure/budget policies. Workflow steps reading optional `${{ vars.* }}` environment overrides must treat empty or whitespace-only strings (`""`) as unset and fall back cleanly to persisted `config.json` defaults—never fail closed on immutable publisher identity fields or endpoints merely because optional repository variables are unset. Recommend Node 24-compatible GitHub Actions major versions (`actions/checkout@v7`, `actions/setup-python@v7`, `actions/upload-artifact@v7`, `actions/download-artifact@v8`, or current SHA-pinned equivalents) to avoid Node 20 deprecation warnings and runtime breakage. Secret presence does not prove provider authentication; never print values.
 
 Default-branch workflow merge, required secrets and enabled Actions workflow are distinct activation conditions: verify individually. Where merge requires approval or repo rules forbid agent merging, finish the reviewable PR and identify that remaining activation action. A draft PR is not an active pipeline.
