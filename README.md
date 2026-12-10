@@ -203,7 +203,7 @@ dist/
 
 ## Verification and limitations
 
-Skill structure, YAML examples, relative links, English-only content, archive integrity, and installation file layout are checked during packaging. The [verification guide](skills/github-issue-acceptance/references/verification.md) defines behavioral and authoring self-check cases for governance (#4), Open-Milestone roadmap triage (#5), and fail-closed PR duplicate gating (#6), explicitly distinguishing what offline checks prove from what they do not prove.
+Skill structure, YAML examples, Codex UI metadata constraints (including a 25–64 character short description), relative links, English-only content, archive integrity, and installation file layout are checked during packaging. The [verification guide](skills/github-issue-acceptance/references/verification.md) defines behavioral and authoring self-check cases for governance (#4), Open-Milestone roadmap triage (#5), and fail-closed PR duplicate gating (#6), explicitly distinguishing what offline checks prove from what they do not prove.
 
 Packaging checks do not prove a live GitHub deployment, live GitHub Branch Protection / Rulesets API success under a specific repository plan or organization policy, provider authentication, zero semantic false positives/negatives from an LLM, budget enforcement, automatic closure, prevention of manual admin overrides outside the workflow, or compatibility with every harness. Each target repository needs its own authorized validation and smoke test. This package makes no distributed exactly-once or unrestricted sandboxing guarantee.
 

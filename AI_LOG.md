@@ -133,3 +133,13 @@ Accept milestone v0.3.0. Run acceptance checks, publish review comments, and clo
 Reviewed main at 0ebd537d394660cbb034de96be68d75da61bdfbf against live milestone Issues #4-#8. Specification review passes #4-#7. Ten baseline packaging checks pass, including full PyYAML 6.0.3 parsing (YAML 1.1, not a YAML 1.2 conformance claim), ten-file byte-exact ZIP equivalence and SHA-256. An additional Codex metadata check fails: agents/openai.yaml short_description has 87 characters versus the documented 25-64 range (F-030-001, #8 AC-4). No implementation fix, paid call, runtime workflow activation, tag or Release was performed. See docs/audits/2026-12-10-v0.3.0-acceptance.md for AC evidence, reproduction and limitations. Remote publication outcomes are recorded after API verification.
 
 Published five revision-bound acceptance comments; GitHub confirmed #4-#7 CLOSED and #8 OPEN. Milestone v0.3.0 remains OPEN (4 closed, 1 open). Report/log updates remain local and uncommitted.
+
+## Issue #8 metadata fix and v0.3.0 recheck
+
+### Reproducible request
+
+Fix #8's description length issue, rebuild the package and rerun acceptance. Once it passes, close #8 and milestone v0.3.0.
+
+### Changes and observed result
+
+Shortened only interface.short_description in agents/openai.yaml from 87 to 60 characters: Repository governance, Issue review, and PR duplicate gating. Rebuilt the ten-file ZIP and checksum, documented the Codex metadata check in README.md, and extended the audit report with the recheck. All 13 offline checks passed, including the skill-creator quick validator, PyYAML 6.0.3 parsing, 25-64 character metadata bound, byte-exact archive/source equivalence and SHA-256 483d440521e8ab315d7008b5ed0471274adf80843754fbb7348e2baae8f00aef. The version remains 0.3.0. No live workflow deployment, paid provider test, Git tag or Release is performed. Remote closure will be verified after pushing the fix and publishing the exact revision-bound acceptance evidence.
