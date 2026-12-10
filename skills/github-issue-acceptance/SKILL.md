@@ -2,7 +2,7 @@
 name: github-issue-acceptance
 description: Set up a GitHub Actions governance, Issue triage, and PR merge-gate pipeline that verifies operator admin permission for fail-closed additive main branch protection, evaluates Issues against Open Milestones (with opt-in not_planned closure), reviews all Issues and follow-up comments (Open+Closed duplicate checks commenting canonical Issue URLs without auto-closing duplicates), enforces a fail-closed PR duplicate-functionality Required Status Check, verifies commits against acceptance criteria using Issue-authorized tests, and posts AC-bound remediation guidance without modifying repository code. Use when asked to establish or repair this workflow in a tracked remote repository.
 metadata:
-  version: "0.3.0"
+  version: "0.4.0"
 ---
 
 # GitHub Issue acceptance re-review

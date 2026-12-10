@@ -2,11 +2,17 @@
 
 # AI Check Issue
 
-AI Check Issue is an agent skill that sets up a prompt-injection-hardened GitHub Actions governance, Issue triage, and PR merge-gate pipeline—verifying operator `admin` permission to enforce fail-closed additive `main` branch protection, evaluating Issues against Open Milestones (with opt-in `not_planned` closure), checking duplicates across Open+Closed Issues (commenting canonical URLs while keeping duplicates open), enforcing a fail-closed PR duplicate-functionality Required Status Check, verifying commits against exact SHAs and Issue-authorized tests, and posting AC-bound remediation guidance without modifying repository code. On first use, the agent asks you for authorized collaborators/maintainers, model, budget, PR gate settings, and `completed` / `not_planned` closure policies (with sending code diffs, Issue bodies, PR metadata, and comments to your selected provider approved by default), then verifies governance and deploys the pipeline.
+AI Check Issue is an agent skill and reusable GitHub Actions governance engine that sets up a prompt-injection-hardened Issue triage, acceptance re-review, and PR duplicate-gate pipeline—verifying operator `admin` permission for fail-closed additive `main` branch protection, evaluating Issues against Open Milestones (with opt-in `not_planned` closure), checking duplicates across Open+Closed Issues, enforcing a fail-closed PR duplicate-functionality Required Status Check, verifying commits against exact SHAs and Issue-authorized tests, and posting AC-bound remediation guidance without modifying repository code. On first use, it defaults unspecified model selection to `deepseek`/`deepseek-flash` (Thinking Mode enabled, `max_output_tokens: 8192`) and offers curated onboarding presets while explicitly confirming authorized collaborators/maintainers, budget ceilings, PR gate settings, and `completed` / `not_planned` closure policies before deploying either the SHA-pinned reusable workflow or standalone pipeline.
 
-Latest published GitHub Release: [v0.2.0](https://github.com/ZS912719/ai-check-issue/releases/tag/v0.2.0) ([versioned ZIP](https://github.com/ZS912719/ai-check-issue/releases/download/v0.2.0/github-issue-acceptance-v0.2.0.zip) and [SHA-256 checksum](https://github.com/ZS912719/ai-check-issue/releases/download/v0.2.0/github-issue-acceptance-v0.2.0.zip.sha256)). Source-tree `main` and [dist/github-issue-acceptance.zip](dist/github-issue-acceptance.zip) carry the updated `0.3.0` package.
+Latest published GitHub Release: [v0.2.0](https://github.com/ZS912719/ai-check-issue/releases/tag/v0.2.0) ([versioned ZIP](https://github.com/ZS912719/ai-check-issue/releases/download/v0.2.0/github-issue-acceptance-v0.2.0.zip) and [SHA-256 checksum](https://github.com/ZS912719/ai-check-issue/releases/download/v0.2.0/github-issue-acceptance-v0.2.0.zip.sha256)). Source-tree `main` and [dist/github-issue-acceptance.zip](dist/github-issue-acceptance.zip) carry the updated `0.4.0` package alongside the runnable reusable workflow ([issue-acceptance-reusable.yml](.github/workflows/issue-acceptance-reusable.yml)) and Python engine ([engine/issue_acceptance/](engine/issue_acceptance/cli.py)).
 
 ## What the skill enables
+
+- **Versioned Reusable Workflow & standalone fallback:** Deploy lightweight callers referencing the SHA-pinned reusable workflow ([issue-acceptance-reusable.yml](.github/workflows/issue-acceptance-reusable.yml)) backed by [the stdlib review engine](engine/issue_acceptance/cli.py), storing only `.github/issue-acceptance/config.json`, optional `.github/issue-acceptance/test-registry.json` on the default branch, and templates—or fall back to standalone per-repository generation when org policy disallows external reusable workflows. Both modes propagate `cache-mode: none`, isolate secrets to `review` and `issues: write` to `publish`, and recommend Node 24-compatible actions (`actions/checkout@v7`, `actions/setup-python@v7`, `actions/upload-artifact@v7`, `actions/download-artifact@v8`).
+- **Default `deepseek-flash` & thinking-model guardrails:** Defaults unspecified model selection to `deepseek`/`deepseek-flash` (`https://api.deepseek.com/chat/completions`, `DEEPSEEK_API_KEY`, Thinking Mode preserved, `max_output_tokens: 8192`) with explicit override support, mandatory explicit confirmation for budgets and closure policies, pre-deployment API Model ID checks, safe stripping of optional outer ```` ```json ```` fences, redacted HTTP 4xx/5xx error logging, and `finish_reason`/`completion_tokens` diagnostics on malformed JSON.
+- **Read-only Actions integration resilience:** Falls back on HTTP `403` from `/collaborators/{actor}/permission` to GitHub server-side `author_association` (`OWNER`, `MEMBER`, `COLLABORATOR`) and `workflow_dispatch` on personal repos while preserving `contents: read` (keeping `NONE`/`CONTRIBUTOR` and unverified bots blocked, and documenting multi-role org trade-offs), treats empty/unset `vars.*` strings cleanly as fallback to `config.json`, and accepts either `head.sha` or `merge_commit_sha` for merged PRs (`merged: true`).
+- **Security-first soft prose clamping & clean history:** Scans the **entire raw string** of every model-authored field against all prohibited patterns and grounded packet citations before deterministically soft-clamping benign verbose prose (`800`/`500`/`300` chars) with no hard rejection cap on clean prose after full-string security checks pass, while excluding verified-publisher halted placeholder comments (`unavailable`, `rejected_output`, `budget_exhausted`, `stale`) from subsequent model prompts.
+- **Maintainer UX & billing accuracy:** Renders deterministic copy-ready `approve-acceptance: criteria_digest=<hex> test_plan_digest=<hex>` blocks when approval is pending or invalidated (strictly non-authorizing inside bot comments or Issue bodies), provides curated onboarding presets (*Low-Budget Observation*, *Team Standard*, *Strict Public OSS*), documents metadata-only / `workflow_run` PR-push triggers and `silent_wait` endorsement, and distinguishes confirmed `non_billed` rejections (`missing_secret`, local redirect block, HTTP `400`/`401`/`403`, `budget_exhausted`) from `potentially_billed` calls in conservative daily UTC accounting.
 
 - **Fail-closed repository governance gate:** Deterministically verifies via trusted GitHub API metadata that the invoking setup operator holds `admin` permission, applies or verifies **additive (non-weakening)** `main` branch protection (PR merges, Required Status Checks wired to the PR duplicate gate, no force push, no branch deletion, strictly preserving stricter existing rules/rulesets), halts deployment immediately with zero partial activation if `admin` permission is missing or the API fails, and isolates setup-time `admin` authority from runtime least-privilege workflow tokens (`contents: read`).
 - **Open-Milestone roadmap triage:** Collects all **Open Milestones** (titles and descriptions) via paginated API calls in randomized nonce envelopes, ignores Closed Milestones, skips rejection cleanly when zero Open Milestones exist, deterministically exempts any Issue already assigned to a Milestone by a maintainer, and supports explicit user opt-in to close verified off-roadmap Issues as `state_reason: "not_planned"` after posting a deterministic comment (failing closed/leaving open on truncation, drift, API errors, or `rejected_output`).
@@ -72,7 +78,7 @@ If your Codex distribution uses a different managed skill location, use its bund
 
 For archive installation of the latest published GitHub release, download [github-issue-acceptance-v0.2.0.zip](https://github.com/ZS912719/ai-check-issue/releases/download/v0.2.0/github-issue-acceptance-v0.2.0.zip), verify it against [the SHA-256 checksum](https://github.com/ZS912719/ai-check-issue/releases/download/v0.2.0/github-issue-acceptance-v0.2.0.zip.sha256), and extract the complete `github-issue-acceptance` folder into your skill directory. The archive has the same skill files as `skills/github-issue-acceptance` at tag `v0.2.0`.
 
-The [source-tree ZIP](dist/github-issue-acceptance.zip) and [checksum](dist/github-issue-acceptance.zip.sha256) on `main` contain the updated `0.3.0` package (10 files). Prefer a tagged release when you need an immutable release artifact; `main` evolves between releases.
+The [source-tree ZIP](dist/github-issue-acceptance.zip) and [checksum](dist/github-issue-acceptance.zip.sha256) on `main` contain the updated `0.4.0` package (10 files). Prefer a tagged release when you need an immutable release artifact; `main` evolves between releases.
 
 ## Invoke the skill
 
@@ -96,8 +102,8 @@ For a specific repository, include `owner/repository` explicitly. Sending reposi
 | --- | --- |
 | Repository, default branch (`main`), verified operator `admin` governance gate, authorized collaborators/maintainers, and coalescing mode | You + deterministic GitHub API `admin` check (fail-closed if missing or API fails) |
 | PR duplicate gate Required Status Check name, recently merged PR window, and fork PR isolation mode | You (isolated read-only `pull_request` artifact handoff or maintainer-gated rerun) |
-| Provider, exact model, endpoint, and secret name | You (diffs, Issues, PR metadata, and comments to the chosen provider are approved by default) |
-| Per-review and aggregate budget, accounting period, call limits, and retries | You |
+| Provider, exact model, endpoint, and secret name | Defaults to `deepseek` / `deepseek-flash` (`https://api.deepseek.com/chat/completions`, `DEEPSEEK_API_KEY`, Thinking Mode enabled, `max_output_tokens: 8192`) if unspecified, or your explicit override (diffs, Issues, PR metadata, and comments to the chosen provider are approved by default) |
+| Onboarding preset, per-review and aggregate budget, accounting period, call limits, and retries | You (optional preset baseline such as *Low-Budget Observation*, *Team Standard*, or *Strict Public OSS*, with explicit budget confirmation always required) |
 | Allowed tests and their execution capabilities | The Issue's maintainer-approved test plan |
 | Automatic comments, `completed` auto-closure, and off-roadmap `not_planned` auto-closure | You (both opt-in with no silent default; duplicates always remain comment-only and open; maintainer-assigned Milestones exempt Issues from `not_planned`) |
 | Authorized fixture Issue and live smoke-test boundary | You and its Issue test plan |
@@ -159,7 +165,10 @@ Issue comments and Issue-body changes use separate GitHub events. Relevant workf
 
 ## Technology choices and rationale
 
-- **Agent Skills package (`SKILL.md` + `references/` + `assets/`):** Portable across Codex, Claude Code, OpenCode, and manual agent harnesses without requiring a custom runtime SDK or language-specific lock-in.
+- **Agent Skills package (`SKILL.md` + `references/` + `assets/`) + SHA-pinned Reusable Workflow:** Portable across Codex, Claude Code, OpenCode, and manual agent harnesses, paired with a zero-dependency pure-stdlib reusable workflow engine ([issue-acceptance-reusable.yml](.github/workflows/issue-acceptance-reusable.yml) and [engine/issue_acceptance/](engine/issue_acceptance/cli.py)) so adopting repositories avoid duplicating ~3,000 lines of engine code (while keeping standalone generation as a fallback).
+- **Default `deepseek-flash` with Thinking Mode budgeting and safe JSON parsing:** Preserves reasoning quality (`max_output_tokens: 8192`) when unspecified while verifying exact API Model IDs pre-deployment, stripping outer ```` ```json ```` fences, redacting HTTP 4xx/5xx messages, and emitting `finish_reason`/`completion_tokens` diagnostics on malformed outputs.
+- **Read-only `GITHUB_TOKEN` collaborator fallback & merged-PR SHA handling:** Preserves `contents: read` on `collect` via HTTP `403` `author_association`/`workflow_dispatch` fallback (keeping external `NONE`/`CONTRIBUTOR` and unverified bots blocked), falls back cleanly on unset `vars.*`, and accepts `merge_commit_sha` alongside `head.sha` on merged PRs.
+- **Security-first soft prose clamping & non-billed ledger classification:** Scans full raw strings for prohibited patterns and grounded references before soft-clamping benign prose, excludes halted placeholder reports (`unavailable`, `rejected_output`, `budget_exhausted`, `stale`) from model history, and distinguishes confirmed `non_billed` errors from `potentially_billed` calls in conservative UTC-day accounting.
 - **Fail-closed governance & additive `main` protection:** Verifies operator `admin` permission via trusted GitHub API metadata and applies non-weakening branch protection before deployment, preventing partial activation or runtime `admin` token exposure.
 - **GitHub Actions event separation (`issues`, `issue_comment`, `pull_request`, `workflow_dispatch`) with isolated jobs:** Native GitHub event coverage for all Issues, follow-up comments, and PR duplicate merge gating while isolating untrusted candidate/fork code from publisher tokens and model API keys (prohibiting `pull_request_target` code checkout).
 - **Deterministic policy gate over advisory model output:** Keeps `completed` closures (requiring verified maintainer approval bound to both `criteria_digest` and `test_plan_digest`), opt-in `not_planned` off-roadmap closures (with maintainer-Milestone exemption and zero-Milestone skip), PR Required Status Check pass/block decisions, verified same-repo citation checks, verified publisher App/bot identity checks, budget reservations, and snapshot freshness under deterministic code rather than model assertions.
@@ -183,6 +192,22 @@ These are installation suggestions based on [Claude Code's skill documentation](
 ## Package structure
 
 ```text
+.github/workflows/
+  issue-acceptance-reusable.yml
+engine/
+  __init__.py
+  issue_acceptance/
+    __init__.py
+    cli.py
+    config.py
+    github_api.py
+    guardrails.py
+    parser.py
+    provider.py
+    sanitizer.py
+    test_runner.py
+tests/
+  test_reusable_engine.py
 skills/github-issue-acceptance/
   SKILL.md
   LICENSE
@@ -203,9 +228,9 @@ dist/
 
 ## Verification and limitations
 
-Skill structure, YAML examples, Codex UI metadata constraints (including a 25–64 character short description), relative links, English-only content, archive integrity, and installation file layout are checked during packaging. The [verification guide](skills/github-issue-acceptance/references/verification.md) defines behavioral and authoring self-check cases for governance (#4), Open-Milestone roadmap triage (#5), and fail-closed PR duplicate gating (#6), explicitly distinguishing what offline checks prove from what they do not prove.
+Skill structure, YAML examples, reusable workflow YAML, Codex UI metadata constraints (including a 25–64 character short description), relative links, English-only content, archive integrity, and installation file layout are checked during packaging alongside offline `unittest` coverage ([test_reusable_engine.py](tests/test_reusable_engine.py)) for [engine/issue_acceptance/](engine/issue_acceptance/cli.py). The [verification guide](skills/github-issue-acceptance/references/verification.md) defines behavioral and authoring self-check cases for governance (#4), Open-Milestone roadmap triage (#5), fail-closed PR duplicate gating (#6), and all v0.4.0 improvements (#9–#14), explicitly distinguishing what offline checks prove from what they do not prove.
 
-Packaging checks do not prove a live GitHub deployment, live GitHub Branch Protection / Rulesets API success under a specific repository plan or organization policy, provider authentication, zero semantic false positives/negatives from an LLM, budget enforcement, automatic closure, prevention of manual admin overrides outside the workflow, or compatibility with every harness. Each target repository needs its own authorized validation and smoke test. This package makes no distributed exactly-once or unrestricted sandboxing guarantee.
+Packaging and offline unit checks do not prove a live GitHub deployment, live GitHub Branch Protection / Rulesets API success under a specific repository plan or organization policy, live DeepSeek API availability/latency/billing, live GitHub Actions runner or multi-role org collaborator behavior, OS/container isolation beyond trusted test registries and `cache-mode: none`, prevention of manual admin overrides outside the workflow, or compatibility with every harness. Each target repository needs its own authorized validation and smoke test. This package makes no distributed exactly-once or unrestricted sandboxing guarantee.
 
 ## License
 
