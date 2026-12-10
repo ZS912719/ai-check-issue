@@ -178,3 +178,15 @@ Accept milestone v0.4.0 using offline tests and static review. Publish acceptanc
 Reviewed f83563220f8aba5e20338113a4f9b58331524e18, matching live main. Existing 7 unit tests and 13 packaging checks pass. Two additional mocked budget-admission cases reproduce F-040-001: run/job pagination is incomplete and an extra provider call can be admitted. #13 requires changes; #9-#12 and #14-#16 pass their stated specification/template/package scope. Milestone remains open. See docs/audits/2026-12-11-v0.4.0-acceptance.md for reproduction, harness corrections and evidence limits. No implementation fix, paid call, live deployment, tag, Release, commit or push. Publication outcomes follow after API confirmation.
 
 Published eight revision-bound acceptance comments. GitHub API confirmed #9-#12 and #14-#16 CLOSED as completed; #13 OPEN with F-040-001 (https://github.com/ZS912719/ai-check-issue/issues/13#issuecomment-7604013410). Milestone v0.4.0 remains OPEN (seven closed, one open). Report/log changes are local and uncommitted. Final git diff --check passed.
+
+## Issue #13 re-acceptance (2026-12-11)
+
+### Reproducible request
+
+Re-accept Issue #13. Reuse the established offline/static review boundary: publish the result, close only on full pass, record defects without fixes, and close v0.4.0 only after all Issues pass.
+
+### Result
+
+Reviewed 63bec85630e477b3906dc6ce43160daa19f289da, matching live main; pagination fix 8fbcee3 addresses F-040-001. All 12 unit tests and 13 packaging checks pass. Two additional mocked probes reproduce F-040-002: missing run timestamp or missing review execution state/start time is skipped and admits another provider call with a one-call cap. #13 and v0.4.0 remain open. No implementation fix, paid call, deployment, commit, push, tag or Release. Reproduction and limits are appended to docs/audits/2026-12-11-v0.4.0-acceptance.md.
+
+Verified publication: https://github.com/ZS912719/ai-check-issue/issues/13#issuecomment-7604569009. GitHub API confirms #13 OPEN and milestone v0.4.0 OPEN (seven closed, one open). Report/log updates remain local and uncommitted. Final diff whitespace check passes.
