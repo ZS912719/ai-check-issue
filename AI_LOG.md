@@ -166,3 +166,15 @@ Advance all eight open Issues (#9-#16) in milestone `v0.4.0` sequentially on `ma
 Implemented `#9` (`ef8331f`), `#10` (`adb949e`), `#11` (`e75f7b8`), `#12` (`c977c61`), `#13` (`dd01652`), `#14` (`c1cdc77`), and `#15` (`aa0e79a`), then bumped `SKILL.md` to `0.4.0`, updated `agents/openai.yaml` (`short_description` remains 60 characters), updated `README.md` with relative links only (keeping published release links on `v0.2.0`), and rebuilt the 10-file `dist/github-issue-acceptance.zip` (`3855e133cb74606ece5f92d3944b9635cd659c8a57dea7207cd974562659893b`).
 
 Offline verification (`python -m unittest discover -s tests -v` and `.local/verify-v0.4.0.py` using PyYAML 6.0.3, `quick_validate.py`, relative link checks, English-only/no-machine-path hygiene checks, and byte-exact ZIP/SHA-256 verification) proves internal consistency, YAML validity, metadata compliance, and offline mocked engine behavior. It does not prove live DeepSeek API authentication/billing, live GitHub Actions runner or multi-role org behavior, or OS/container isolation beyond trusted test registries and `cache-mode: none`.
+
+## Milestone v0.4.0 acceptance (2026-12-11)
+
+### Reproducible request
+
+Accept milestone v0.4.0 using offline tests and static review. Publish acceptance comments, close passing Issues, and close the milestone only if all pass. Record defects without fixes. Use the previously recorded maintainer decision to soft-clamp safe verbose prose without a hard ceiling, and flag stale #11/#15 Issue wording.
+
+### Observed result
+
+Reviewed f83563220f8aba5e20338113a4f9b58331524e18, matching live main. Existing 7 unit tests and 13 packaging checks pass. Two additional mocked budget-admission cases reproduce F-040-001: run/job pagination is incomplete and an extra provider call can be admitted. #13 requires changes; #9-#12 and #14-#16 pass their stated specification/template/package scope. Milestone remains open. See docs/audits/2026-12-11-v0.4.0-acceptance.md for reproduction, harness corrections and evidence limits. No implementation fix, paid call, live deployment, tag, Release, commit or push. Publication outcomes follow after API confirmation.
+
+Published eight revision-bound acceptance comments. GitHub API confirmed #9-#12 and #14-#16 CLOSED as completed; #13 OPEN with F-040-001 (https://github.com/ZS912719/ai-check-issue/issues/13#issuecomment-7604013410). Milestone v0.4.0 remains OPEN (seven closed, one open). Report/log changes are local and uncommitted. Final git diff --check passed.
