@@ -63,6 +63,20 @@ For an aggregate ceiling reserve the conservative per-call maximum against a tru
 
 Keep budget policy, actor scope, closure policy, runner definitions and trusted-tool revision outside model control and untrusted Issue edits. No provider or budget is hardcoded by this skill.
 
+## Repository governance and branch protection (setup gate)
+
+Before making any remote setup mutation (creating setup branches/PRs, configuring repository variables/secrets, pushing workflow files, or activating the pipeline), the setup agent must execute a fail-closed governance gate:
+
+1. **Deterministic operator `admin` verification:** Query trusted GitHub repository permission metadata (for example, repository collaborator permission level or `permissions.admin` for the invoking authenticated principal via `gh` / GitHub REST API). Never rely on self-asserted text in prompts, comments, or local config files.
+2. **Additive, non-weakening `main` (default branch) protection:** Verify or apply protection on `main` (the repository's default branch) enforcing:
+   - Pull-request merges required before changes land on `main`.
+   - Required Status Checks enabled and wired to the named PR duplicate-functionality gate status check.
+   - Force pushes disabled (`allow_force_pushes: false`).
+   - Branch deletion disabled (`allow_deletions: false`).
+   - **Strict additive preservation:** Preserve all stricter pre-existing branch protection rules or repository rulesets (for example, higher required approving review counts, `CODEOWNERS` reviews, signed commits, linear history, or existing Required Status Checks). Never weaken, replace, or delete stricter existing rules, and never modify unrelated branches.
+3. **Fail-closed halt on missing permission or API failure:** If the invoking operator lacks `admin` permission, OR if any GitHub Branch Protection / Rulesets API read or write returns an error (`403`, `404`, `422`, plan-tier unavailability on private repositories without branch-protection entitlement, rate limit, network error, timeout, or conflicting rulesets), **halt the entire skill deployment immediately**. Perform zero partial pipeline activation (do not push setup workflows, write repository variables/secrets, or activate triggers), and emit a bounded diagnostic report explaining what failed and what administrator action is required.
+4. **Setup-time vs. runtime privilege separation:** Setup-time `admin` authority is strictly bounded to initial governance verification and branch-protection setup. Runtime GitHub Actions workflows must operate with minimal least-privilege tokens (`contents: read`, plus narrow `issues: write` or PR comment/status check permissions strictly in the designated publisher job) and must **never** receive `admin` tokens, branch-protection write scopes, or merge-bypass privileges. Never auto-elevate user/token permissions, bypass branch protection, assume merge privileges, or print/alter repository secret values.
+
 ## Deployment
 
 Reuse suitable existing adapters. Follow branch/PR and protected-branch rules. Configure only confirmed variable/secret names, actor allowlist, and closure/budget policies. Secret presence does not prove provider authentication; never print values.
@@ -77,3 +91,5 @@ Recheck authoritative references when implementing:
 - [Triggering and recursion](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow)
 - [Script injection](https://docs.github.com/en/actions/concepts/security/script-injections)
 - [Dependency caching and low-trust cache access](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching#cache-access-for-low-trust-workflow-triggers)
+- [Managing a branch protection rule](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/managing-a-branch-protection-rule)
+- [About rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)

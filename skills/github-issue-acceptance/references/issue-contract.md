@@ -2,6 +2,10 @@
 
 ## Issue writing rules
 
+### Setup governance and branch-protection baseline
+
+Before deploying or modifying remote automation for a tracked repository, setup must deterministically verify via trusted GitHub API metadata that the invoking operator holds repository `admin` permission and enforce **additive, non-weakening** branch protection on `main` (default branch): pull-request merges required, Required Status Checks enabled (including the PR duplicate-functionality gate), force pushes disabled, and branch deletion disabled. Pre-existing stricter rules or rulesets (higher approval counts, `CODEOWNERS` reviews, signed commits, existing Required Status Checks) must be strictly preserved. Missing `admin` permission or any Branch Protection / Rulesets API failure (`403`/`404`/`422`, plan-tier unavailability, rate limit, timeout, network error, or conflicting rulesets) must **fail closed** and halt deployment with zero partial activation. Setup-time `admin` authority is strictly separated from runtime GitHub Actions workflows (`contents: read` / minimal least privilege; runtime jobs never receive `admin` tokens, never bypass branch protection, never modify unrelated branches, never auto-elevate permissions, and never assume merge privileges).
+
 One Issue owns one concrete responsibility. State the problem, observable goal, in-scope behavior and exclusions. Split independently deliverable work into linked Issues instead of silently expanding the original task. Record dependencies, accountable person and any worker/device assignment separately; assignment is not an execution grant or distributed lease.
 
 Use stable acceptance IDs such as `AC-1`. Each criterion states its trigger, expected observation and required evidence. Preserve unresolved policy decisions. An implementation summary and green existing tests do not independently establish acceptance.
