@@ -190,3 +190,19 @@ Re-accept Issue #13. Reuse the established offline/static review boundary: publi
 Reviewed 63bec85630e477b3906dc6ce43160daa19f289da, matching live main; pagination fix 8fbcee3 addresses F-040-001. All 12 unit tests and 13 packaging checks pass. Two additional mocked probes reproduce F-040-002: missing run timestamp or missing review execution state/start time is skipped and admits another provider call with a one-call cap. #13 and v0.4.0 remain open. No implementation fix, paid call, deployment, commit, push, tag or Release. Reproduction and limits are appended to docs/audits/2026-12-11-v0.4.0-acceptance.md.
 
 Verified publication: https://github.com/ZS912719/ai-check-issue/issues/13#issuecomment-7604569009. GitHub API confirms #13 OPEN and milestone v0.4.0 OPEN (seven closed, one open). Report/log updates remain local and uncommitted. Final diff whitespace check passes.
+
+## Fix F-040-002: ambiguous daily ledger metadata (2026-12-11)
+
+### Reproducible request
+
+Fix the reported Issue #13 metadata-accounting defect. After offline verification, commit and push directly to main; close #13 and milestone v0.4.0 on success. Existing Issue assignment remains ZS912719. Full reproducible prompt: docs/prompts/2026-12-11-fix-issue-13-ledger-metadata.md.
+
+### Changes
+
+Validate accounting-critical run/job IDs, run dates, job names, review status/conclusion, and supplied start timestamps. Ambiguous records raise BudgetLedgerError and stop provider admission; valid timezone-aware run dates are converted to UTC before day comparison. Preserve non_billed, current-run, skipped, and verified not-started exclusions. Added three regression methods covering malformed records and positive admission controls. Updated README behavior documentation. No skill-package bytes or dist artifacts change.
+
+### Verification
+
+Before the fix, the three new regression methods produced 20 failed subtests and two errors, reproducing silent exclusions and invalid-ID handling; the initial positive UTC-boundary control also exposed string-prefix date comparison. The first fixed suite run passed all 15 methods. Additional malformed-type and timestamp-overflow cases were added before final verification. Final results and remote publication follow below. All provider invocations in tests are mocked; no live billing, deployment, tag or Release is performed.
+
+Final offline result: all 15 unittest methods pass, including 28 malformed-record subcases and eight valid-state controls in the three new methods. All 13 packaging checks pass with unchanged ZIP checksum; git diff --check passes. Both recorded findings are fixed at the agreed offline scope. Remote revision-bound publication and closure will be verified after pushing the fix.

@@ -27,6 +27,7 @@ import unittest
 import urllib.parse
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 from engine.issue_acceptance.cli import run_collect, run_publish, run_review, run_tests_stage
 from engine.issue_acceptance.config import ConfigError, load_config
@@ -802,6 +803,109 @@ class TestReusableEngine(unittest.TestCase):
             counted = ann_gh.count_utc_day_paid_reviews("owner", "demo", "issue-acceptance.yml", 9999, "2026-12-11")
             self.assertEqual(ann_pages, [1, 2])
             self.assertEqual(counted, 1)
+
+    def test_issue_13_malformed_run_metadata_blocks_provider(self) -> None:
+        """Prove ambiguous run metadata stops admission, not live API schema behavior."""
+        valid_run = {"id": 500, "created_at": "2026-12-11T00:01:00Z"}
+        invalid_fields = [
+            ("created_at", None),
+            ("created_at", ""),
+            ("created_at", "2026-12-11-invalid"),
+            ("created_at", "2026-12-11T25:00:00Z"),
+            ("created_at", "2026-02-30T00:01:00Z"),
+            ("created_at", "9999-12-31T23:59:59-01:00"),
+            ("created_at", "2026-12-11T00:01:00"),
+            ("created_at", 123),
+            ("id", None),
+            ("id", "invalid"),
+            ("id", True),
+            ("id", 0),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = self._one_call_budget_config(tmp)
+            for field, value in invalid_fields:
+                with self.subTest(field=field, value=value):
+                    run = dict(valid_run)
+                    if value is None:
+                        run.pop(field)
+                    else:
+                        run[field] = value
+                    gh = GitHubClient(token="tok", transport=_FakeGitHub(issue={}, runs=[run]).transport)
+                    with patch("engine.issue_acceptance.cli.call_provider_review") as provider:
+                        result = run_review(cfg, gh, self._minimal_review_packet(), {}, "fixture-key", utc_date="2026-12-11")
+                    self.assertEqual(result["status"], "budget_exhausted")
+                    self.assertEqual(result["billing_class"], "non_billed")
+                    self.assertEqual(result["calls_made"], 0)
+                    provider.assert_not_called()
+
+    def test_issue_13_ambiguous_job_metadata_blocks_provider(self) -> None:
+        """Prove ambiguous job identity/state cannot silently become a free review."""
+        valid_job = {"id": 700, "name": "review", "status": "completed", "conclusion": "success"}
+        invalid_fields = [
+            ("status", None),
+            ("status", ""),
+            ("status", "unknown"),
+            ("status", 123),
+            ("status", []),
+            ("status", {}),
+            ("name", None),
+            ("name", " "),
+            ("name", 123),
+            ("id", None),
+            ("id", "invalid"),
+            ("id", False),
+            ("started_at", "invalid"),
+            ("started_at", "2026-12-11T00:01:00"),
+            ("status", "queued"),
+            ("conclusion", []),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = self._one_call_budget_config(tmp)
+            for field, value in invalid_fields:
+                with self.subTest(field=field, value=value):
+                    job = dict(valid_job)
+                    if value is None:
+                        job.pop(field)
+                    else:
+                        job[field] = value
+                    fake = _FakeGitHub(issue={}, runs=[{"id": 500, "created_at": "2026-12-11T00:01:00Z"}], run_jobs={500: [job]})
+                    gh = GitHubClient(token="tok", transport=fake.transport)
+                    with patch("engine.issue_acceptance.cli.call_provider_review") as provider:
+                        result = run_review(cfg, gh, self._minimal_review_packet(), {}, "fixture-key", utc_date="2026-12-11")
+                    self.assertEqual(result["status"], "budget_exhausted")
+                    self.assertEqual(result["billing_class"], "non_billed")
+                    self.assertEqual(result["calls_made"], 0)
+                    provider.assert_not_called()
+
+    def test_issue_13_valid_metadata_preserves_budget_admission(self) -> None:
+        """Prove valid exclusions still admit calls and started/uncertain reviews count."""
+        runs = [
+            {"id": 500, "created_at": "2026-12-10T23:30:00-01:00"},
+            {"id": 501, "created_at": "2026-12-11T00:30:00+01:00"},
+            {"id": 999, "created_at": "2026-12-11T00:01:00Z"},
+        ]
+        cases = [
+            ({"status": "completed", "conclusion": "success"}, 1),
+            ({"status": "completed"}, 1),
+            ({"status": "in_progress"}, 1),
+            ({"status": "completed", "conclusion": "skipped"}, 0),
+            ({"status": "queued", "conclusion": None, "started_at": None}, 0),
+            ({"status": "waiting", "conclusion": None}, 0),
+            ({"status": "pending", "conclusion": None}, 0),
+            ({"status": "requested", "conclusion": None}, 0),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = self._one_call_budget_config(tmp)
+            for state, expected_count in cases:
+                with self.subTest(state=state):
+                    job = {"id": 700, "name": "review", **state}
+                    fake = _FakeGitHub(issue={}, runs=runs, run_jobs={500: [job]})
+                    gh = GitHubClient(token="tok", transport=fake.transport)
+                    self.assertEqual(gh.count_utc_day_paid_reviews("owner", "demo", "issue-acceptance.yml", 999, "2026-12-11"), expected_count)
+                    with patch("engine.issue_acceptance.cli.call_provider_review", return_value={"status": "ok"}) as provider:
+                        result = run_review(cfg, gh, self._minimal_review_packet(), {}, "fixture-key", current_run_id=999, utc_date="2026-12-11")
+                    self.assertEqual(provider.call_count, 1 - expected_count)
+                    self.assertEqual(result["status"], "budget_exhausted" if expected_count else "ok")
 
     def test_issue_14_trusted_registry_and_reusable_workflow_invariants(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

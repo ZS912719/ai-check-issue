@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import re
 import time
@@ -34,6 +35,25 @@ class GitHubAPIError(RuntimeError):
 
 class BudgetLedgerError(RuntimeError):
     """Raised when daily UTC budget ledger history is incomplete, truncated, malformed, or unavailable."""
+
+
+def _ledger_id(value: Any, label: str) -> int:
+    if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+        raise BudgetLedgerError(f"Invalid {label} ID")
+    return value
+
+
+def _ledger_timestamp(value: Any, label: str) -> dt.datetime:
+    """Require an explicit timezone before using metadata to exclude a ledger record."""
+    if not isinstance(value, str) or not re.fullmatch(
+        r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?(?:Z|[+-][0-9]{2}:[0-9]{2})",
+        value,
+    ):
+        raise BudgetLedgerError(f"Missing or invalid {label} timestamp")
+    try:
+        return dt.datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(dt.timezone.utc)
+    except (ValueError, OverflowError) as exc:
+        raise BudgetLedgerError(f"Invalid {label} timestamp") from exc
 
 
 class _StrictGitHubRedirectHandler(urllib.request.HTTPRedirectHandler):
@@ -770,11 +790,11 @@ class GitHubClient:
         )
         started_reviews = 0
         for run in runs:
-            run_id = int(run.get("id") or 0)
+            run_id = _ledger_id(run.get("id"), "workflow run")
             if current_run_id is not None and run_id == int(current_run_id):
                 continue
-            created_at = str(run.get("created_at") or "")
-            if not created_at.startswith(utc_date):
+            created_at = _ledger_timestamp(run.get("created_at"), "workflow run created_at")
+            if created_at.date().isoformat() != utc_date:
                 continue
             jobs = self._fetch_all_jobs_for_run(
                 owner,
@@ -784,14 +804,28 @@ class GitHubClient:
                 max_pages=max_job_pages,
             )
             for job in jobs:
-                job_name = str(job.get("name") or "")
+                _ledger_id(job.get("id"), "workflow job")
+                job_name = job.get("name")
+                if not isinstance(job_name, str) or not job_name.strip():
+                    raise BudgetLedgerError("Missing or invalid workflow job name")
                 if job_name != "review" and not job_name.endswith("/ review"):
                     continue
-                conclusion = str(job.get("conclusion") or "").lower()
-                status = str(job.get("status") or "").lower()
-                if conclusion == "skipped":
+                status = job.get("status")
+                if not isinstance(status, str) or status not in {
+                    "queued", "waiting", "pending", "requested", "in_progress", "completed"
+                }:
+                    raise BudgetLedgerError("Missing or invalid review job status")
+                conclusion = job.get("conclusion")
+                if conclusion is not None and (not isinstance(conclusion, str) or not conclusion):
+                    raise BudgetLedgerError("Invalid review job conclusion")
+                if status != "completed" and conclusion is not None:
+                    raise BudgetLedgerError("Conflicting review job status and conclusion")
+                started_at = job.get("started_at")
+                if started_at is not None:
+                    _ledger_timestamp(started_at, "review job started_at")
+                if status == "completed" and conclusion == "skipped":
                     continue
-                if status in {"in_progress", "completed"} or job.get("started_at"):
+                if status in {"in_progress", "completed"} or started_at is not None:
                     if status == "completed":
                         if billing_classifier is not None:
                             if billing_classifier(job) == "non_billed":
